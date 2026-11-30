@@ -330,6 +330,7 @@ body.d2 .snx{flex:1}body.d2 .snt{flex-direction:column;gap:2px}
 /* 3 : bandeau coloré en haut du graphique, bas d'écran conservé */
 .sband{position:absolute;left:0;right:0;top:0;height:64px;display:flex;align-items:center;gap:22px;padding:0 20px;pointer-events:none;border-bottom:4px solid currentColor;background:color-mix(in srgb,currentColor 14%,var(--card));color:var(--tx3)}
 .sband .sb-ph{font:800 34px/1 var(--fd);text-transform:uppercase;letter-spacing:.03em}.sband .sb-v{font:700 30px/1 var(--fd);color:var(--tx);font-variant-numeric:tabular-nums}.sband .sb-nx{margin-left:auto;font-size:16px;color:var(--tx2)}
+.ddsel{display:flex;align-items:center;gap:12px;padding:10px 18px;font-size:16px;color:var(--tx);white-space:nowrap;box-sizing:border-box;width:100%}.ddsel select{flex:1;min-width:0;width:100%;font:600 16px var(--fd);background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
 </style>
 </head>
 <body>
@@ -391,8 +392,8 @@ body.d2 .snx{flex:1}body.d2 .snt{flex-direction:column;gap:2px}
  <button data-o="fiche" role="menuitem">Fiche train</button>
  <button data-o="pdf" role="menuitem">Étude de ligne (afficher / replier)</button>
  <button data-o="liv" role="menuitem">Livrets de ligne</button>
- <button data-o="em" role="menuitem">Restrictions engin moteur</button><button data-o="rec" role="menuitem">Enregistrements de conduite</button>
- <input type="file" id="emFile" accept=".json,application/json" class="hide">
+ <label class="ddsel">Engin moteur <select id="emSel" onchange="emSetLoco(this.value)"><option>E4000</option></select></label>
+ <button data-o="em" role="menuitem">Restrictions de l’engin sur cette fiche</button><button data-o="rec" role="menuitem">Enregistrements de conduite</button>
  <button data-o="sch" role="menuitem">Schémas de l’avis DEFIT</button>
  <hr>
  <button data-o="chk" role="menuitem">Checklist de départ <span class="chkb" id="chkBadge2"></span></button>
@@ -724,20 +725,48 @@ function pkToD(sec,pk){const R=secRows(sec);if(!R.length)return null;
  for(let j=0;j<R.length-1;j++){const a=R[j][0].pk,b=R[j+1][0].pk;if((pk-a)*(pk-b)<=0&&a!==b)return Dc[R[j][1]]+(pk-a)/(b-a)*(Dc[R[j+1][1]]-Dc[R[j][1]])}
  if(Math.abs(pk-R[0][0].pk)<1e-6)return Dc[R[0][1]];return null}
 /* LTV projetées sur la fiche : [{d1,d2,k}] */
-/* ---------- restrictions propres à l'engin moteur (importées, gardées sur l'iPad) ----------
-   {engin, items:[{l:code ligne, a, b, v, voie, txt, livret}], notes:[texte]} ;
-   sans « voie » : appliquée à la limite ; avec « voie » : alerte seulement (la voie suivie n'est pas connue). */
-let EMR=null;try{EMR=JSON.parse(store("emRestr")||"null")}catch(e){EMR=null}
-function emSecs(l){return[...new Set(rows.map(r=>r.sec))].filter(sec=>geo.sec&&(geo.sec[sec]||"").split("/")[0]===l)}
-function emZones(lim){const out=[];if(!EMR||!rows.length)return out;
- for(const k of EMR.items||[]){if(lim!==(k.voie==null&&k.v!=null))continue;for(const sec of emSecs(k.l)){const R=secRange(sec);if(!R)continue;
+/* ---------- restrictions propres à l'engin moteur, lues dans les livrets de ligne (rubrique 3.2) ----------
+   Pour l'engin choisi dans le menu (E4000 par défaut) : sans « voie », la restriction s'applique à la limite ;
+   avec « voie », alerte seulement (la voie suivie n'est pas connue). Un livret s'applique aux tronçons de la fiche
+   dont les points sont dans ce livret. */
+let EMLOCO=store("emLoco")||"E4000";
+const EMR={get engin(){return emLabel(EMLOCO)}};
+/* familles d'engins : séries citées dans une même case de n'importe quel livret */
+function emFamilies(){const P={},f=x=>P[x]===x||P[x]==null?(P[x]=x):(P[x]=f(P[x]));
+ for(const x of LIV.idx||[])for(const g of x.em||[]){g.tok.forEach(f);for(const t of g.tok.slice(1))P[f(t)]=f(g.tok[0])}
+ const F={};for(const t in P)(F[f(t)]=F[f(t)]||[]).push(t);return Object.values(F)}
+function emLabel(t){if(t==="E4000")return"E4000";const F=emFamilies().find(F=>F.includes(t));return F?F.join(" / "):t}
+function emFam(){return emFamilies().find(F=>F.includes(EMLOCO))||[EMLOCO]}
+/* lignes d'un livret : celles qui relient au moins deux des gares citées dans son titre (« Romilly / Culmont » → 001000),
+   avec l'étendue en PK entre ces gares */
+function emLivLines(x){if(x._lines)return x._lines;if(typeof geoRaw==="undefined"||!geoRaw||!geoRaw.gares.length)return{};
+ const T=" "+GEO.norm(x.title||"")+" ",by={};for(const g of geoRaw.gares){if(!g.k||g.k.length<4||!T.includes(" "+g.k+" "))continue;const o=by[g.cl]=by[g.cl]||{k:new Set(),pk:[]};o.k.add(g.k);if(g.pk!=null)o.pk.push(+g.pk)}
+ const L={};for(const cl in by)if(by[cl].k.size>=2)L[cl]=[Math.min(...by[cl].pk)-.5,Math.max(...by[cl].pk)+.5];return x._lines=L}
+/* tronçons (sec) de la fiche couverts par chaque livret : {id:[{sec,rng}]} */
+let emSecCache=null;
+function emLivSecs(){const geoOk=typeof geoRaw!=="undefined"&&!!geoRaw;const key=rows.length+":"+(rows[0]&&rows[0].pk)+":"+(LIV.idx||[]).length+":"+geoOk+":"+JSON.stringify(geo.sec||{});if(emSecCache&&emSecCache.key===key)return emSecCache.m;
+ const m={},L=(LIV.idx||[]).filter(x=>x.em),add=(x,sec,rng)=>(m[x.id]=m[x.id]||[]).push({sec,rng});
+ for(const sec of [...new Set(rows.map(r=>r.sec))]){const cl=((geo.sec&&geo.sec[sec])||"").split("/")[0];
+  const known=L.filter(x=>emLivLines(x)[cl]);for(const x of known)add(x,sec,emLivLines(x)[cl]);
+  /* livrets dont le titre ne donne pas la ligne : par les noms des points de la fiche, sans compter ceux déjà couverts
+     par un livret de cette ligne (une bifurcation comme Flamboin figure dans plusieurs livrets) */
+  const names=[...new Set(rows.filter(r=>r.sec===sec).map(stopName))].filter(n=>livTok(n).length&&!known.some(x=>livScore(x,[n])>0));
+  for(const x of L){if(Object.keys(emLivLines(x)).length)continue;const W=x._w||(x._w=new Set(x.w));const n=names.filter(nm=>W.has(livTok(nm)[0])).length;if(n>=2||n>=1&&names.length<=4)add(x,sec,null)}}
+ emSecCache={key,m};return m}
+function emItems(){const fam=emFam(),out=[];for(const x of LIV.idx||[])for(const g of x.em||[])if(g.tok.some(t=>fam.includes(t)))for(const k of g.items)out.push({...k,liv:x.id,livret:x.num+(x.version?" V"+x.version:"")});return out}
+function emNotes(){const fam=emFam(),m=emLivSecs(),out=[];for(const x of LIV.idx||[]){if(!(m[x.id]||[]).some(({sec,rng})=>{const R=secRange(sec);return R&&(!rng||rng[0]<=R[1]&&rng[1]>=R[0])}))continue;for(const g of x.em||[])if(g.tok.some(t=>fam.includes(t)))for(const n of g.notes)out.push(x.num+" : "+n)}return[...new Set(out)]}
+function emZones(lim){const out=[];if(!rows.length||!LIV.idx)return out;const m=emLivSecs();
+ for(const k of emItems()){if(lim!==(k.voie==null&&k.v!=null))continue;for(const {sec,rng} of m[k.liv]||[]){const R0=secRange(sec);if(!R0)continue;const R=rng?[Math.max(R0[0],rng[0]),Math.min(R0[1],rng[1])]:R0;
   const lo=Math.max(Math.min(k.a,k.b),R[0]),hi=Math.min(Math.max(k.a,k.b),R[1]);if(lo>hi)continue;const d1=pkToD(sec,lo),d2=pkToD(sec,hi);if(d1==null||d2==null)continue;
   out.push({d1:Math.min(d1,d2),d2:Math.max(d1,d2),k:{...k,em:true},sec})}}return out}
 function emShow(cur){const E=$("#emA");if(!E)return;const A=emZones(false).filter(z=>z.d2>=cur&&z.d1<=cur+3000);
- A.sort((p,q)=>p.d1-q.d1);E.textContent=A.length?(EMR.engin||"Engin")+" : "+A[0].k.txt+(A[0].d1>cur?" dans "+((A[0].d1-cur)/1000).toFixed(1).replace(".",",")+" km":""):""}
-function emMenu(){const F=$("#emFile");const n=EMR?(EMR.items||[]).length:0;
- if(EMR&&!confirm((EMR.engin||"Engin")+" : "+n+" restrictions enregistrées sur l’iPad"+(EMR.notes&&EMR.notes.length?"\n\nÀ retenir :\n• "+EMR.notes.join("\n• "):"")+"\n\nOK : remplacer par un nouveau fichier · Annuler : garder"))return;
- F.value="";F.onchange=async()=>{const f=F.files[0];if(!f)return;try{const J=JSON.parse(await f.text());if(!Array.isArray(J.items))throw 0;EMR=J;store("emRestr",JSON.stringify(J));lastRow=-1;setSt("ok",(J.engin||"Engin")+" : "+J.items.length+" restrictions enregistrées sur l’iPad.")}catch(e){setSt("warn","Fichier de restrictions illisible.")}};F.click()}
+ A.sort((p,q)=>p.d1-q.d1);E.textContent=A.length?EMR.engin+" : "+A[0].k.txt+(A[0].d1>cur?" dans "+((A[0].d1-cur)/1000).toFixed(1).replace(".",",")+" km":""):""}
+/* menu déroulant de l'engin */
+function emSelFill(){const S=$("#emSel");if(!S)return;const F=emFamilies().sort((a,b)=>(b.includes("E4000")-a.includes("E4000"))||a[0].localeCompare(b[0],"fr",{numeric:true}));
+ if(!F.some(f=>f.includes(EMLOCO)))F.unshift([EMLOCO]);S.innerHTML=F.map(f=>{const v=f.includes(EMLOCO)?EMLOCO:f[0];return'<option value="'+esc(v)+'"'+(f.includes(EMLOCO)?" selected":"")+">"+esc(f.join(" / "))+"</option>"}).join("")}
+function emSetLoco(v){EMLOCO=v;store("emLoco",v);lastRow=-1;if(typeof ECO!=="undefined")ECO.plan=null;emSelFill()}
+function emMenu(){const n=emNotes(),seen=new Set(),it=[...emZones(true),...emZones(false)].map(zz=>zz.k).filter(k=>{const s=k.liv+k.txt+k.a;if(seen.has(s))return false;seen.add(s);return true});
+ alert(EMR.engin+" sur cette fiche :\n\n"+(it.length?it.map(k=>"• "+k.txt+(k.a>=0?" (km "+k.a+" → "+k.b+")":"")+" — livret "+k.livret).join("\n"):"• aucune restriction chiffrée")+(n.length?"\n\nÀ retenir :\n• "+n.join("\n• "):"")+(!(LIV.idx||[]).some(x=>x.em)?"\n\nImporte tes livrets de ligne : les restrictions y sont lues automatiquement.":""))}
 function ltvZones(){const out=emZones(true);const secs=[...new Set(rows.map(r=>r.sec))];
  for(const k of ltv)for(const sec of secs){if(k.sec&&k.sec!==sec)continue;const R=secRange(sec);if(!R)continue;
   const lo=Math.max(Math.min(k.a,k.b),R[0]),hi=Math.min(Math.max(k.a,k.b),R[1]);if(lo>hi)continue;
@@ -1166,6 +1195,96 @@ function declAt(d){const I=declIntervals();let C=I.filter(o=>!o.det&&d>=o.d1&&d<
 async function declBackfill(){if(!DECL_ON||!LIV.idx)return;let ch=false;for(const x of LIV.idx){if(x.decl!==undefined)continue;try{const buf=await idbGet("liv:"+x.id);if(!buf)continue;const lib=pdfLib();const pdf=await lib.getDocument({data:new Uint8Array(buf.slice(0)),isOffscreenCanvasSupported:false}).promise;x.decl=await readDecl(pdf,lib);ch=true}catch(e){x.decl=[]}}
  if(ch){await idbSet("livIdx",{idx:LIV.idx,date:new Date().toISOString().slice(0,10)});dcCache=null;profD=null;lastRow=-1}}
 
+/* ---------- restrictions des engins moteurs, lues directement dans les livrets (rubrique 3.2) ----------
+   Lecture du tableau « Série | Restrictions / Commentaires » à partir des filets du tableau (traits du PDF),
+   pour toutes les séries d'engins. Rien n'est envoyé : tout se fait sur l'iPad au moment de l'import du livret. */
+const EM_VER=2;
+/* traits horizontaux / verticaux d'une page (rectangles fins), en coordonnées PDF */
+async function emRules(pg,lib){const ol=await pg.getOperatorList(),O=lib.OPS,H=[],V=[];let M=[1,0,0,1,0,0];const st=[];
+ const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
+ const P=(x,y)=>[M[0]*x+M[2]*y+M[4],M[1]*x+M[3]*y+M[5]];
+ for(let i=0;i<ol.fnArray.length;i++){const f=ol.fnArray[i],a=ol.argsArray[i];
+  if(f===O.save)st.push(M);else if(f===O.restore)M=st.pop()||[1,0,0,1,0,0];else if(f===O.transform)M=mul(M,a);
+  else if(f===O.constructPath){const ops=a[0],c=a[1];let k=0,cp=null;for(const op of ops){
+    if(op===O.rectangle){const p=P(c[k],c[k+1]),q=P(c[k]+c[k+2],c[k+1]+c[k+3]);k+=4;
+     const x0=Math.min(p[0],q[0]),x1=Math.max(p[0],q[0]),y0=Math.min(p[1],q[1]),y1=Math.max(p[1],q[1]);
+     if(y1-y0<2.5&&x1-x0>20)H.push({y:(y0+y1)/2,x0,x1});else if(x1-x0<2.5&&y1-y0>4)V.push({x:(x0+x1)/2,y0,y1})}
+    else if(op===O.moveTo){cp=P(c[k],c[k+1]);k+=2}
+    else if(op===O.lineTo){const q=P(c[k],c[k+1]);k+=2;if(cp){const dx=Math.abs(q[0]-cp[0]),dy=Math.abs(q[1]-cp[1]);
+      if(dy<1.5&&dx>20)H.push({y:(q[1]+cp[1])/2,x0:Math.min(q[0],cp[0]),x1:Math.max(q[0],cp[0])});else if(dx<1.5&&dy>4)V.push({x:(q[0]+cp[0])/2,y0:Math.min(q[1],cp[1]),y1:Math.max(q[1],cp[1])})}cp=q}else if(op===O.curveTo){k+=6}else if(op===O.curveTo2||op===O.curveTo3){k+=4}}}}
+ return{H,V}}
+/* lignes de texte d'une zone, de haut en bas */
+function emLines(items){const L=[];for(const it of items.slice().sort((a,b)=>b.y-a.y||a.x-b.x)){const l=L.find(l=>Math.abs(l.y-it.y)<3);if(l)l.it.push(it);else L.push({y:it.y,it:[it]})}
+ return L.sort((a,b)=>b.y-a.y).map(l=>{l.it.sort((a,b)=>a.x-b.x);let t="",e=null;for(const i of l.it){if(e!=null&&i.x-e>1.2&&!/\s$/.test(t))t+=" ";t+=i.s;e=i.x+i.w}return{y:l.y,x:l.it[0].x,t:t.replace(/\s+/g," ").trim()}}).filter(l=>l.t)}
+/* découpe le tableau en cellules (série, texte) */
+async function emCells(pdf,lib){const cells=[];let on=false,done=false;
+ for(let p=1;p<=pdf.numPages&&!done;p++){const pg=await pdf.getPage(p),tc=await pg.getTextContent();
+  const items=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({s:i.str,x:i.transform[4],y:i.transform[5],w:i.width||0}));
+  const txt=emLines(items).map(l=>l.t).join("\n");
+  if(!on){if(txt.split("\n").some(l=>/3\.2\.?\s*Compatibilit[ée] des engins moteurs/i.test(l)&&!/\.{4}/.test(l)))on=true;else continue}
+  else if(!/Restrictions\s*\/\s*Commentaires/i.test(txt))break;
+  if(txt.split("\n").some(l=>/3\.3\.?\s*Conditions particuli/i.test(l)&&!/\.{4}/.test(l)))done=true;
+  const hd=items.filter(i=>/Restrictions/.test(i.s));if(!hd.length)continue;
+  const R=await emRules(pg,lib);
+  /* colonnes : trait vertical juste à gauche de l'en-tête « Restrictions » */
+  const hx=Math.min(...hd.map(i=>i.x)),xs=[...new Set(R.V.map(v=>Math.round(v.x)))].sort((a,b)=>a-b);
+  const split=xs.filter(x=>x<hx-1).pop();if(split==null)continue;const left=Math.min(...R.H.filter(h=>h.x1>split-3&&h.x0<split-10).map(h=>h.x0),split-60);
+  const right=xs.find(x=>x>hx+20)??1e4;
+  const HL=R.H.filter(h=>h.x0<split-10&&h.x1>split-3),HR=R.H.filter(h=>h.x0<split+10&&h.x1>split+50);
+  const ys0=[...new Set(HL.filter(h=>HR.some(r=>Math.abs(r.y-h.y)<2)).map(h=>Math.round(h.y)))].sort((a,b)=>b-a),ys=[];for(const y of ys0)if(!ys.length||ys[ys.length-1]-y>4)ys.push(y);
+  const cut=done?Math.max(...items.filter(i=>/^\s*3\.3\.?/.test(i.s)||/Conditions particuli/.test(i.s)).map(i=>i.y),-1e4):-1e4;
+  for(let k=0;k+1<ys.length;k++){const top=ys[k],bot=ys[k+1];if(bot<cut)break;
+   const In=items.filter(i=>i.y<top-1&&i.y>bot+1&&i.x>=left-2&&i.x<right);
+   const S=emLines(In.filter(i=>i.x<split-1)).map(l=>l.t),T=emLines(In.filter(i=>i.x>=split-1));
+   const ser=S.join(" ").trim();if(!ser||/^S[ée]rie$/i.test(ser)||/^Engins moteurs/i.test(ser))continue;
+   cells.push({ser,lines:T})}}
+ return cells}
+/* noms de séries d'une cellule */
+function emTokens(s){const out=[];s=s.replace(/EUDODUAL/gi,"EURODUAL");
+ const re=/\b(BR\s?188|TRAXX\s?MS3|EURO\s?DUAL|EURO\s?\d{4}|E\s?4000|CLASS\s?66|DE-?18|Y\s?\d{4}|\d{3,5}(?:\s?-\s?(?:MIDI|\d{3}))?)\b/gi;let m;
+ while((m=re.exec(s))){let t=m[1].toUpperCase().replace(/\s+/g,"").replace(/^EURO(?=\d)/,"EURO ");if(/^E4000$/.test(t))t="E4000";if(t==="EURODUAL")t="EURODUAL";if(t==="TRAXXMS3"||/^\d{3}$/.test(t)&&t!=="400")continue;if(t==="DE-18"||t==="DE18")continue;out.push(t.replace("-MIDI"," MIDI"))}
+ return[...new Set(out)]}
+const emKm=s=>{s=s.replace(/\s/g,"");let m=/^(\d+)\+(\d{1,3})$/.exec(s);if(m)return+m[1]+ +m[2].padEnd(3,"0")/1000;return+s.replace(",",".")};
+const EM_KM=/(?:km|pk)\.?\s*(\d{1,3}(?:[.,]\d{1,3}|\s?\+\s?\d{3})?)/gi;
+/* texte d'une cellule → restrictions */
+function emParse(lines){const items=[],notes=[];const st=[];let cur=null;
+ const SP=/(?:VL|Vmax)\s*=?\s*(?:\d{2,3}|MA|ME)/i;
+ for(const l of lines){const t=l.t;if(/^(•|o\s|▪|-\s|\uf0b7|\uf0a7|\uf02d|\u2022)/.test(t)||/^(INTERDIT|Interdiction|Restrictions?\s*:|Sans restriction)/i.test(t)||!cur||/:\s*$/.test(cur.t)||/\.\s*$/.test(cur.t)&&/^[A-ZÉÀ0-9]/.test(t)||SP.test(t)&&SP.test(cur.t)||/^du\s+(?:km|pk)/i.test(t)&&SP.test(cur.t)||/:\s*$/.test(t)&&/^[A-ZÉÀ]/.test(t)&&!/[-–]\s*$/.test(cur.t)){cur={t};st.push(cur)}else cur.t+=" "+t}
+ let mode="",rng=null,voie=null;const anyKm=st.some(o=>/(?:km|pk)\.?\s*\d/i.test(o.t))||st.filter(o=>SP.test(o.t)).length>1;
+ for(const o of st){let t=o.t.replace(/^[•▪]\s*|^o\s+|^-\s+/,"").trim();
+  if(/^Sans restriction/i.test(t))continue;
+  const h=/^(INTERDIT|Interdiction|Restrictions?)\s*(?::\s*(.*))?$/i.exec(t);if(h){mode=/^Interd/i.test(h[1])?"I":"R";rng=null;voie=null;t=(h[2]||"").trim();if(!t)continue}
+  let kms=[...t.matchAll(EM_KM)].map(m=>emKm(m[1])).filter(x=>x>=0&&x<2000);
+  if(!/\bdu\s+(?:km|pk)/i.test(t)&&/\baux?\s+(?:km|pk)/i.test(t)){const L=[...t.matchAll(/\b(\d{1,3}(?:[.,]\d{3}|\+\d{3}))\b/g)].map(m=>emKm(m[1]));if(L.length>1)kms=L}
+  const sp=/(?:VL|Vmax)\s*=?\s*(\d{2,3})\s*km\s*\/?\s*[hk]/i.exec(t),ma=/(?:VL|Vmax)\s*=?\s*((?:MA|ME)\s?\d{2,3})/i.exec(t);
+  const vq=/\bsur\s+(?:les?\s+)?(?:voies?\b|V\s?\d|EV\d|MG\b|\dV\b)|autres voies|voie\s+(?:de jonction|[A-Z0-9]+)/i.exec(t);
+  if(mode==="I"){notes.push("Interdit : "+t);continue}
+  if(!sp&&!ma){/* en-tête de contexte : « Du km A au km B : », « Voie 2 : », « Ligne … : » */
+   if(kms.length>=2)rng=[Math.min(...kms),Math.max(...kms)];else rng=null;
+   if(/^(?:Voies?\b|V\d|EV\d|MG\b|\dV\b)/i.test(t)&&/:\s*$/.test(t))voie=t.replace(/\s*:\s*$/,"");else if(kms.length<2)voie=null;
+   if(t&&!/:\s*$/.test(t)&&!(kms.length>=2&&t.length<60)&&!voie)notes.push(t);continue}
+  if(kms.length>=2&&/\baux?\s+(?:km|pk)/i.test(t)&&!/\bdu\s+(?:km|pk)|\(km/i.test(t)){for(const x of kms)items.push({a:+(x-.05).toFixed(3),b:+(x+.05).toFixed(3),v:null,voie:"selon type",txt:t.length<90?t:"Vmax "+(ma?ma[1]:"")+" au km "+x});continue}
+  let a=null,b=null;if(kms.length>=2){a=Math.min(...kms);b=Math.max(...kms)}else if(kms.length===1){a=kms[0]-.05;b=kms[0]+.05}else if(rng){[a,b]=rng}
+  const vv=vq?t.slice(vq.index).replace(/^sur\s+(?:les?\s+)?/i,"").replace(/\s*du\s+(?:km|pk).*$/i,"").replace(/[,.]\s*$/,"").slice(0,40):voie;
+  const txt=(sp?"VL "+sp[1]:"Vmax "+ma[1].replace(/\s/g,""))+(vv?" ("+vv+")":"")+(/si HLP/i.test(t)?" si HLP":"");
+  if(a==null&&sp&&!vv&&!vq&&!anyKm&&!/si HLP|UM mixtes|raccordement|\bsur\s+l/i.test(t)){items.push({a:-1,b:1e5,v:+sp[1],voie:null,txt:"VL "+sp[1]+" (toute la ligne)"});continue}
+  if(a==null||/si HLP|UM mixtes/i.test(t)){notes.push((voie&&!vq?voie+" : ":"")+t);continue}
+  /* plusieurs vitesses par voie dans un même énoncé : alerte, avec le texte complet */
+  /* « V1 et V2 » / « voies 1 et 2 » : les deux voies principales, on l'applique à la limite */
+  const both=vv&&/^(?:les\s+)?(?:voies?\s*)?V?1\s*(?:et|-|\/)\s*V?2$/i.test(vv.trim());
+  if(both&&sp){items.push({a:+a.toFixed(3),b:+b.toFixed(3),v:+sp[1],voie:null,txt:"VL "+sp[1]+" (V1 et V2)"});continue}
+  items.push({a:+a.toFixed(3),b:+b.toFixed(3),v:sp&&!vv?+sp[1]:null,voie:vv||(sp?null:"selon type"),txt:sp&&!vv?txt:t.length<=160?t:t.slice(0,157)+"…"})}
+ return{items,notes}}
+/* un livret → {groupes:[{tok:[séries], items, notes}]} */
+async function emRead(pdf,lib){const cells=await emCells(pdf,lib),G=[];
+ for(const c of cells){const tok=emTokens(c.ser);if(!tok.length)continue;const r=emParse(c.lines);
+  let g=G.find(g=>g.tok.some(x=>tok.includes(x)));if(!g){g={tok:[],items:[],notes:[]};G.push(g)}
+  for(const x of tok)if(!g.tok.includes(x))g.tok.push(x);for(const it of r.items)if(!g.items.some(y=>y.a===it.a&&y.b===it.b&&y.txt===it.txt))g.items.push(it);for(const n of r.notes)if(!g.notes.includes(n))g.notes.push(n)}
+ return G}
+/* tous les PK cités dans le livret (au 0,1 km), pour savoir sur quels tronçons de la fiche il s'applique */
+async function emKmSet(pdf){const S=new Set();for(let p=1;p<=pdf.numPages;p++){const tc=await (await pdf.getPage(p)).getTextContent();const t=tc.items.map(i=>i.str).join(" ");
+ for(const m of t.matchAll(/\b(\d{1,3})\s?[.,+]\s?(\d{3})\b/g))S.add(Math.round((+m[1]+ +m[2]/1000)*10))}return[...S]}
+if(typeof module!=="undefined")module.exports={emRead,emParse,emTokens,emCells};
 /* ---------- livrets de ligne : PDF importés sur l'appareil, jamais envoyés ni publiés ---------- */
 const LIV={idx:null,cur:null,doc:null,zoom:1,busy:false,rend:0};
 async function livRead(buf,name){const pdf=await pdfLib().getDocument({data:new Uint8Array(buf.slice(0)),isOffscreenCanvasSupported:false}).promise;
@@ -1180,15 +1299,16 @@ async function livRead(buf,name){const pdf=await pdfLib().getDocument({data:new 
  title=title.replace(/\s+/g," ").replace(/^\d+\s*[–-]\s*/,"").trim()||name.replace(/\.pdf$/i,"");
  const ver=/Version\s+(\d+)\s+du\s+([\d-]+)/.exec(p1),app=/Applicable\s+à\s+partir\s+du\s+([\d-]+)/.exec(p1);
  const w=[...new Set(GEO.norm(all).split(" ").filter(x=>x.length>=4&&!/^\d+$/.test(x)))];
+ let em,kms;try{em=await emRead(pdf,pdfLib());kms=await emKmSet(pdf)}catch(e){em=[];kms=[]}
  let decl;if(DECL_ON)try{decl=await readDecl(pdf,pdfLib())}catch(e){decl=[]}
- return{decl,id:code,code,num:code.split("-").pop(),title,version:ver?ver[1]:"",du:ver?ver[2]:"",app:app?app[1]:"",pages:pdf.numPages,w,tn:GEO.norm(title)}}
+ return{decl,em,kms,emv:EM_VER,id:code,code,num:code.split("-").pop(),title,version:ver?ver[1]:"",du:ver?ver[2]:"",app:app?app[1]:"",pages:pdf.numPages,w,tn:GEO.norm(title)}}
 async function livImport(files){if(LIV.busy)return;LIV.busy=true;const M=$("#livMsg");const idx=(LIV.idx||[]).slice();let ok=0,bad=[];
  try{for(let i=0;i<files.length;i++){const f=files[i];if(M)M.textContent="Lecture des livrets ("+(i+1)+" / "+files.length+")…";
    try{const buf=await f.arrayBuffer(),x=await livRead(buf,f.name);await idbSet("liv:"+x.id,buf);const k=idx.findIndex(y=>y.id===x.id);if(k>=0)idx[k]=x;else idx.push(x);ok++}
    catch(e){bad.push(f.name)}}
   LIV.idx=idx;dcCache=null;profD=null;lastRow=-1;await idbSet("livIdx",{idx,date:new Date().toISOString().slice(0,10)});
   LIV.msg=(ok?ok+" livret"+(ok>1?"s":"")+" enregistré"+(ok>1?"s":"")+" sur l’iPad.":"")+(bad.length?" Illisible"+(bad.length>1?"s":"")+" : "+bad.join(", ")+".":"")}
- finally{LIV.busy=false;renderLiv()}}
+ finally{LIV.busy=false;emSecCache=null;emSelFill();renderLiv()}}
 /* livrets concernés : noms des points de la fiche retrouvés dans le livret */
 const livTok=n=>GEO.norm(n).split(" ").filter(w=>w.length>=4&&!/^\d+$/.test(w)&&!["GARE","POSTE","ACCES","SIGNAL","RACCORDEMENT","CARRE","BIF"].includes(w));
 function livScore(x,names){const W=x._w||(x._w=new Set(x.w)),TN=" "+x.tn+" ";let s=0;
@@ -1233,7 +1353,10 @@ function setSideTab(t){sideTab=t;store("sideTab",t);document.querySelectorAll("#
  document.querySelectorAll(".etd").forEach(e=>e.classList.toggle("hide",t!=="etude"));document.querySelectorAll(".lvd").forEach(e=>e.classList.toggle("hide",t!=="liv"));
  if(t==="liv"){if(LIV.cur&&LIV.doc)livRender(true);else renderLiv()}else setTimeout(()=>renderStudy(),30)}
 async function livInit(){try{const d=await idbGet("livIdx");if(d&&d.idx){LIV.idx=d.idx;const c=store("livCur");if(c&&sideTab==="liv"&&!$("#side").classList.contains("hide")&&LIV.idx.some(x=>x.id===c))livOpen(c)}}catch(e){}
- if(sideTab==="liv")renderLiv();setInterval(livTick,3000);setTimeout(declBackfill,1500)}
+ if(sideTab==="liv")renderLiv();setInterval(livTick,3000);setTimeout(declBackfill,1500);setTimeout(emBackfill,2500);emSelFill()}
+/* livrets importés avant la lecture des restrictions : on les relit une fois, sur l'iPad */
+async function emBackfill(){if(!LIV.idx)return;let ch=false;for(const x of LIV.idx){if(x.emv===EM_VER)continue;try{const buf=await idbGet("liv:"+x.id);if(!buf)continue;const lib=pdfLib();const pdf=await lib.getDocument({data:new Uint8Array(buf.slice(0)),isOffscreenCanvasSupported:false}).promise;x.em=await emRead(pdf,lib);x.kms=await emKmSet(pdf);x.emv=EM_VER;ch=true}catch(e){x.em=[];x.emv=EM_VER;ch=true}}
+ if(ch){await idbSet("livIdx",{idx:LIV.idx,date:new Date().toISOString().slice(0,10)});emSecCache=null;lastRow=-1;emSelFill()}}
 
 /* ---------- du terrain au profil de la voie ----------
    Une voie ne suit pas le relief à 100 m près : elle enchaîne de longues sections de déclivité
