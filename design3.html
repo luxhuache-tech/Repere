@@ -1698,9 +1698,13 @@ function ecoRun(G,Vc){const{D,lim,vb,gr,M}=G,n=D.length,ph=new Uint8Array(n),v=n
  for(let i=is-1;i>=0;i--){const V=vc[i+1]*3.6,dr=.01*(ecoRes(V)+gr[i])/1.06;vc[i]=Math.min(lim[i],Math.sqrt(Math.max(0,vc[i+1]*vc[i+1]+2*dx*dr)))}
  let x=G.v0,t=0;v[0]=x;
  for(let i=0;i<n-1;i++){const V=x*3.6,dr=.01*(ecoRes(V)+gr[i])/1.06;let y,p;
-  if(x>=vc[i]-.3&&vc[i]<tg[i]+.5&&i>0){y=Math.sqrt(Math.max(0,x*x-2*dx*dr));p=2;if(y>vb[i+1]){y=vb[i+1];p=3}if(y>lim[i+1])y=lim[i+1]}
+  if(x>=vc[i]-.3&&vc[i]<tg[i]+.5&&i>0){y=Math.sqrt(Math.max(0,x*x-2*dx*dr));p=2;if(y>vb[i+1]){y=vb[i+1];p=3}}
   else if(x<tg[i]-.4){const F=Math.min(L.F0,L.P/Math.max(x,1)),a=F/(M*1000*1.06)-dr;y=Math.sqrt(Math.max(0,x*x+2*dx*a));p=1;if(y>tg[i+1])y=Math.max(x,tg[i+1]);if(y>vb[i+1]){y=vb[i+1];p=3}}
-  else{y=Math.min(x,tg[i+1]);p=dr<0?4:4;if(y>vb[i+1]){y=vb[i+1];p=3}else if(dr<0&&x>=tg[i])p=2}
+  else if(x>tg[i]+.4){/* au-dessus de la croisière : on ne « téléporte » pas à la croisière ; en erre on ralentit
+     de ce que permet la résistance ; en descente (l'erre ne ralentit pas) on garde sa vitesse, sans freiner pour rien */
+   if(dr>0){y=Math.max(tg[i+1],Math.sqrt(Math.max(0,x*x-2*dx*dr)));p=2}else{y=x;p=4}
+   if(y>lim[i+1]&&y>vb[i+1]){y=vb[i+1];p=3}else if(y>vb[i+1]){y=vb[i+1];p=3}}
+  else{y=Math.min(x,tg[i+1]);p=4;if(y>vb[i+1]){y=vb[i+1];p=3}else if(dr<0&&x>=tg[i])p=2}
   ph[i]=p;v[i+1]=y;t+=2*dx/Math.max(.5,x+y);x=y}
  ph[n-1]=ph[n-2]||0;return{v,ph,t}}
 /* prépare la grille de d0 au prochain arrêt et cherche la croisière qui tient l'horaire */
@@ -1719,8 +1723,8 @@ function ecoPlan(d0,v0,now){const M=ecoMass();if(!M||!rows.length)return null;
   const sc=typeof schedAt==="function"?schedAt(d0):null;if(sc!=null){const tt=(((t.arr.v-sc)%1440+1440)%1440)*60;if(tt<avail)avail=tt}}}
  const vmax=Math.max(...lim)*3.6,fast=ecoRun(G,vmax);let best=fast,Vc=vmax;
  /* adaptation automatique : en retard on rattrape (temps jusqu'à l'heure d'arrivée) ; en avance, l'avance est gardée plus haut : on prend le temps de la marche
-    d'ici l'arrêt, ni plein pot ni erre pour la reperdre ; et jamais plus de 12 % au-dessus de la marche la plus rapide */
- if(avail!=null&&typeof delayMin==='number'&&delayMin<=-.5)avail=Math.min(avail,fast.t*1.12);
+    d'ici l'arrêt, ni plein pot ni erre pour la reperdre ; et jamais plus de 6 % au-dessus de la marche la plus rapide */
+ if(avail!=null&&typeof delayMin==='number'&&delayMin<=-.5)avail=Math.min(avail,fast.t*1.06);
  if(avail!=null&&avail-30>fast.t){let lo=30,hi=vmax;for(let it=0;it<14;it++){const m=(lo+hi)/2,r=ecoRun(G,m);if(r.t>avail-30)lo=m;else{hi=m;best=r;Vc=m}}}
  return{d0,D,...best,Vc,avail,tmin:fast.t,stop:j>=0?stopName(rows[j]):null,M,t0:now}}
 const ecoLabel=()=>"Courbe conseillée : "+(ECO.on?"oui":"non");
