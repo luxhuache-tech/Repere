@@ -1743,7 +1743,14 @@ function ecoTick(cur,spd,now,ok){const E=$("#ecoA");if(!E)return;
  const nxt=nx?ECO_TXT[nx]+" dans "+(dist<1000?Math.round(dist/50)*50+" m":(dist/1000).toFixed(1).replace(".",",")+" km"):"";
  /* vitesse à viser : en traction, celle à atteindre (début de la phase suivante), pas la vitesse actuelle ; sinon celle de fin de phase */
  const tgt=P.v[Math.min(P.D.length-1,p===1?kn:Math.max(i,k-1))];
- ECO.now={p,v:Math.round(tgt*3.6),nx:nxt};E.innerHTML=""}
+ /* affichage stable : (1) traction pour 1 à 2 km/h = maintien ; (2) pas de traction dans les 2 derniers km avant l'arrêt
+    quand on roule déjà (l'arrêt réel peut être avant le PK de la fiche) ; (3) on ne change de phase affichée que si la
+    nouvelle tient 6 s (sauf freinage, affiché tout de suite) */
+ const vk=(spd||0),stopD=P.D[P.D.length-1];let q=p,tv=Math.round(tgt*3.6);
+ if(q===1&&tv-vk<3){q=4;tv=Math.max(tv,Math.round(vk))}
+ if(q===1&&stopD-cur<2000&&vk>25){q=4;tv=Math.round(vk)}
+ const D=ECO.disp;if(D&&D.p!==q&&q!==3){if(!D.cand||D.cand!==q){D.cand=q;D.ct=now}if(now-D.ct<6000){q=D.p}else{D.p=q;D.cand=0}}else ECO.disp={p:q,cand:0};
+ ECO.now={p:q,v:tv,nx:q===p?nxt:""};E.innerHTML=""}
 /* dessin de la courbe conseillée dans la vue de conduite (même échelle que les limites) */
 function ecoDraw(q,X,Ys,d0,d1,cur){const P=ECO.plan;if(!P)return;const st=P.D[1]-P.D[0]||50,a=Math.max(0,Math.floor((Math.max(d0,cur)-P.d0)/st)),b=Math.min(P.D.length-1,Math.ceil((d1-P.d0)/st));
  let s=a;for(let i=a+1;i<=b;i++){if(P.ph[i]!==P.ph[s]||i===b){const pts=[];for(let k=s;k<=i;k++)pts.push(X(P.D[k]).toFixed(1)+" "+Ys(P.v[k]*3.6).toFixed(1));
