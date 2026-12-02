@@ -943,8 +943,8 @@ const ltvLine=x=>[x.deb,x.fin,x.v,x.sec||"",x.ref,x.ann??""].join(";");
 function ltvApplied(x){return ltv.some(k=>k.note===x.ref)}
 function renderLtvSug(){const E=$("#ltvSug");if(!E)return;
  if(!ltvD.length){E.innerHTML='<p class="muted small">Aucune LTV trouvée dans l’avis DEFIT de la fiche importée.</p>';return}
- E.innerHTML='<p class="muted small">Lues dans l’avis DEFIT. Contrôle chaque LTV sur l’extrait de l’avis (vitesse, PK, voie, jours et heures d’application) avant de la valider.</p>'+ltvD.map((x,n)=>{const ok=ltvApplied(x);
-  return '<div class="lcard'+(ok?" done":"")+'"><div class="lhd"><b>'+esc(x.from)+" → "+esc(x.to)+'</b><span class="muted small">'+(x.voie?"Voie "+esc(x.voie):"")+(x.cs?' · <span style="color:var(--ltv)">contre-sens</span>':"")+'</span></div>'+
+ E.innerHTML='<p class="muted small">Lues dans l’avis DEFIT pour la voie du train. Celles dont la vitesse et les PK ont été lus (dans l’avis ou sur le schéma) sont appliquées d’office ; contrôle-les sur l’extrait (vitesse, PK, voie, jours et heures) et retire celles qui ne s’appliquent pas.</p>'+ltvD.map((x,n)=>{const ok=ltvApplied(x);
+  return '<div class="lcard'+(ok?" done":"")+'"><div class="lhd"><b>'+esc(x.from)+" → "+esc(x.to)+'</b><span class="muted small">'+(x.voie?"Voie "+esc(x.voie)+(x.track?" · train sur "+x.track:""):"")+(x.cs?' · <span style="color:var(--ltv)">contre-sens</span>':"")+'</span></div>'+
   '<canvas class="lcrop" data-n="'+n+'"></canvas>'+
   '<div class="lfields">'+(x.img?'<img class="pnl" src="'+x.img+'" alt="Panneau">':"")+
   '<label>Vitesse<input type="number" inputmode="numeric" data-f="v" data-n="'+n+'" value="'+(x.v??"")+'" placeholder="?"></label>'+
@@ -1063,6 +1063,33 @@ DEFIT.blocks=(lines,W)=>{const B=[];let b=null;
  return B};
 /* vitesse donnée par le libellé d'un schéma (« LTV 100 – … ») */
 DEFIT.schemaSpeed=(txts,num)=>{for(const t of txts){if(!t.includes(num))continue;const m=/LTV\s*(\d{2,3})\b/.exec(t.replace(/\s+/g," "));if(m)return +m[1]}return null};
+/* lecture d'un schéma de LTV en annexe (texte vectoriel : vitesses des panneaux, PK, noms de voies).
+   On garde les panneaux de la voie du train ; vitesse de la LTV = la plus basse ; dans le sens de marche,
+   1er panneau = annonce (TIV à distance), 2e = exécution (début), dernier = fin. */
+DEFIT.readSchema=async(pdf,num,track,inc,voie)=>{if(!num||!track)return null;const P=[],F=[];
+ /* voies du train citées par l'avis (« V1B1 - V1 ») ; sinon toute voie de même numéro que la voie du train */
+ const tok=new Set([...String(voie||"").matchAll(/\bV[0-9][A-Z0-9]*\b/g)].map(m=>m[0]));const mine=l=>tok.size?tok.has(l):l===track;
+ const isTrack=s=>/^V[12][A-Z0-9]*$/.test(s),pkRe=/^\d{1,3},\d{1,3}$/;
+ for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p),H=pg.view[3],tc=await pg.getTextContent();const txt=tc.items.map(i=>i.str).join(" ").replace(/\s+/g," ").replace(/ ?- ?/g,"-");
+  if(!txt.replace(/[\s_]+/g,"").includes("SCH"+num))continue;
+  const it=tc.items.filter(i=>i.str.trim()).map(i=>({s:i.str.trim(),x:i.transform[4]+(i.width||0)/2,y:H-i.transform[5]}));
+  const yEnd=Math.min(...it.filter(i=>/^Schéma$|^Seule$/.test(i.s)).map(i=>i.y),1e9);const I=it.filter(i=>i.y<yEnd-2);
+  const lab=I.filter(i=>isTrack(i.s)),spd=I.filter(i=>/^\d{2,3}$/.test(i.s)&&+i.s>=10&&+i.s<=160&&+i.s%10===0),pks=I.filter(i=>pkRe.test(i.s));
+  /* une voie = la droite entre son étiquette de gauche et celle de droite (les voies ne sont pas toujours horizontales) */
+  const G={};for(const l of lab)(G[l.s]=G[l.s]||[]).push(l);const TR=Object.entries(G).map(([s,L])=>{L.sort((a,b)=>a.x-b.x);const a=L[0],b=L[L.length-1];return{s,a,b}});
+  const yAt=(t,x)=>t.b.x-t.a.x>150?t.a.y+(t.b.y-t.a.y)*(x-t.a.x)/(t.b.x-t.a.x):t.a.y;
+  const near=o=>{let L=null,dl=1e9;for(const t of TR){const dy=Math.abs(yAt(t,o.x)-o.y);if(dy<dl){dl=dy;L=t}}return{L,dl}};
+  const used=new Set();
+  for(const s of spd){const {L,dl}=near(s);if(!L||dl>45)continue;
+   let K=null,dk=1e9;for(const k of pks){const dx=Math.abs(k.x-s.x),dy=Math.abs(k.y-s.y);if(dy<60&&dx<70&&dx<dk){dk=dx;K=k}}
+   if(K)used.add(K);if(K&&mine(L.s))P.push({v:+s.s,pk:+K.s.replace(",",".")})}
+  /* PK sans panneau chiffré, du côté de la voie du train : tableau de reprise (fin de la LTV) */
+  for(const k of pks){if(used.has(k))continue;const {L,dl}=near(k);if(L&&dl<80&&mine(L.s))F.push(+k.s.replace(",","."))}}
+ if(!P.length)return null;const vmin=Math.min(...P.map(p=>p.v));const Q=[...new Map(P.filter(p=>p.v===vmin).map(p=>[p.pk,p])).values()].sort((a,b)=>inc?a.pk-b.pk:b.pk-a.pk);
+ let R=Q.length>=3?{v:vmin,ann:Q[0].pk,deb:Q[1].pk,fin:Q[Q.length-1].pk}:Q.length===2?{v:vmin,ann:null,deb:Q[0].pk,fin:Q[1].pk}:{v:vmin,ann:null,deb:Q[0].pk,fin:null};
+ const last=R.fin??R.deb,nx=F.filter(x=>inc?x>last&&x-last<=2.5:x<last&&last-x<=2.5).sort((a,b)=>inc?a-b:b-a)[0];if(nx!=null){R.fin=nx;R.rep=true}
+ return R};
+DEFIT.track=(voie,inc)=>{const T=[...String(voie||"").matchAll(/\bV\s?([12])\b/g)].map(m=>"V"+m[1]);const u=[...new Set(T)];return u.length===1?u[0]:inc?"V1":"V2"};
 async function readDefit(pdf,pages,schemaTxt){
  const lib=(()=>{try{return JSON.parse(store("panelLib")||"{}")}catch(e){return{}}})();const out=[];
  for(const p of pages){const pg=await pdf.getPage(p),W=pg.view[2],H=pg.view[3],tc=await pg.getTextContent();
@@ -1078,7 +1105,9 @@ async function readDefit(pdf,pages,schemaTxt){
    const key=pnl&&pnl.img&&pnl.img.data?DEFIT.hash(pnl.img):null;
    let v=null,src="";if(key&&lib[key]){v=lib[key];src="panneau reconnu"}
    if(v==null&&b.schema){const sv=DEFIT.schemaSpeed(schemaTxt,b.num);if(sv){v=sv;src="libellé du schéma"}}
-   out.push({page:p,y0:b.y0,y1,from:b.from,to:b.to,pkFrom:b.pkFrom,pkTo:b.pkTo,voie:b.voie,ref:b.ref,cs:b.cs,ann,deb,fin,schema:b.schema,v,src,key,img:pnl&&pnl.img?DEFIT.toUrl(pnl.img):null})}}
+   const inc=b.pkTo>=b.pkFrom,track=DEFIT.track(b.voie,inc);
+   if(b.schema&&(v==null||deb==null||fin==null)){try{const S=await DEFIT.readSchema(pdf,b.schema,track,inc,b.voie);if(S){if(v==null&&S.v){v=S.v;src="schéma"}if(deb==null&&S.deb!=null){deb=S.deb;fin=S.fin;ann=S.ann;src=src||"schéma"}}}catch(e){}}
+   out.push({track,page:p,y0:b.y0,y1,from:b.from,to:b.to,pkFrom:b.pkFrom,pkTo:b.pkTo,voie:b.voie,ref:b.ref,cs:b.cs,ann,deb,fin,schema:b.schema,v,src,key,img:pnl&&pnl.img?DEFIT.toUrl(pnl.img):null})}}
  return out}
 
 /* ---------- KVB : fiche 985 « Affichage des paramètres KVB », tableau MA 100 / 90 / 80 ----------
@@ -1962,6 +1991,12 @@ function demo(){const m=(pk,name,v,time,pl,stop)=>({pk,name,ctx:"",sub:false,sto
  return[m(100,"TEST-A",90,"19:13","",1),m(100.8,"PN 12",60,"",1),m(102,"Bif. de Test",100,""),m(104.5,"Poste 4",120,"19:18"),m(106.2,"PN 15",80,"",1),m(108,"Signal 108",120,"19:22"),m(110.5,"Entrée Test-B",40,"19:25"),m(111,"TEST-B",40,"19:26","",1)]}
 function parseLtv(t){return t.split(/\r?\n/).map(l=>l.split(";").map(x=>x.trim().replace(",","."))).filter(c=>c.length>=3&&c.slice(0,3).every(x=>x!==""&&!isNaN(+x))).map(c=>({a:+c[0],b:+c[1],v:+c[2],sec:c[3]?+c[3]:0,note:c[4]||"",ann:c[5]!==undefined&&c[5]!==""&&!isNaN(+c[5])?+c[5]:null}))}
 const inLtv=(k,pk,sec)=>pk>=Math.min(k.a,k.b)&&pk<=Math.max(k.a,k.b)&&(!k.sec||k.sec===sec);
+/* LTV de la nouvelle fiche : on retire celles des fiches précédentes (autre train, autre voie) et on applique
+   celles dont la vitesse et les PK sont connus ; les LTV saisies à la main (sans référence d'avis) sont gardées */
+function ltvAuto(){const refs=new Set(ltvD.map(x=>x.ref).filter(Boolean));const ta=$("#taL");
+ let L=ta.value.split("\n").filter(l=>l.trim()&&(!(l.split(";")[4]||"").trim()||refs.has(l.split(";")[4].trim())));let n=0;
+ for(const x of ltvD)if(x.v>0&&x.deb!=null&&x.fin!=null&&!L.some(l=>(l.split(";")[4]||"").trim()===x.ref)){L.push(ltvLine(x));n++}
+ ta.value=L.join("\n");saveLtv();return n}
 function saveLtv(){ltv=parseLtv($("#taL").value);store("ltv",$("#taL").value);$("#msgL").textContent=ltv.length+" LTV enregistrée(s).";renderList();renderLtvSug();lastRow=-1}
 
 /* ---------- fiche (liste) ---------- */
@@ -2217,7 +2252,7 @@ $("#geoFile").onchange=e=>{if(e.target.files.length)geoFiles([...e.target.files]
 $("#geoClr").onclick=()=>{store("geo",null);geo={lines:{},sec:{},rep:{}};geoRaw=null;geoOv={};$("#geoMsg").textContent="";renderGeo();drawGeo()};
 $("#file").onchange=async e=>{
  const f=e.target.files[0];if(!f)return;$("#rep").textContent="Lecture du PDF…";
- try{const buf=await f.arrayBuffer();await idbSet("fiche",buf.slice(0));ficheDoc=null;annex=null;const r=await readPdf(buf);store("trainNo",r.trainNo||null);setData(r.rows,r.defit);ltvD=prepLtvD(r.ltvD||[]);store("ltvD",JSON.stringify(ltvD));renderLtvSug();if(ltvD.length)$("#rep").innerHTML+="<div>"+ltvD.length+" LTV trouvée(s) dans l’avis DEFIT : valide-les dans l’onglet LTV.</div>";if(r.warn.length)$("#rep").innerHTML+='<div class="err">'+r.warn.map(esc).join("<br>")+"</div>";$("#menu").classList.add("hide");openCheck(true)}
+ try{const buf=await f.arrayBuffer();await idbSet("fiche",buf.slice(0));ficheDoc=null;annex=null;const r=await readPdf(buf);store("trainNo",r.trainNo||null);setData(r.rows,r.defit);ltvD=prepLtvD(r.ltvD||[]);store("ltvD",JSON.stringify(ltvD));const nA=ltvAuto();renderLtvSug();if(ltvD.length)$("#rep").innerHTML+="<div>"+ltvD.length+" LTV dans l’avis DEFIT, dont "+nA+" appliquée(s) automatiquement (vitesse et PK lus dans l’avis ou sur le schéma). Vérifie-les dans l’onglet LTV.</div>";if(r.warn.length)$("#rep").innerHTML+='<div class="err">'+r.warn.map(esc).join("<br>")+"</div>";$("#menu").classList.add("hide");openCheck(true)}
  catch(x){$("#rep").innerHTML='<span class="err">Impossible de lire ce PDF : '+esc(x.message)+"</span>"}
 };
 
