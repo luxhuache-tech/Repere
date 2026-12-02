@@ -339,6 +339,21 @@ body.d2 .snx{flex:1}body.d2 .snt{flex-direction:column;gap:2px}
 .ddsel{display:flex;align-items:center;gap:12px;padding:10px 18px;font-size:16px;color:var(--tx);white-space:nowrap;box-sizing:border-box;width:100%}.ddsel select{flex:1;min-width:0;width:100%;font:600 16px var(--fd);background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
 .rband{fill:var(--card2);stroke:var(--line);stroke-width:1}.rbl{font:700 12px var(--fd);fill:var(--tx2);letter-spacing:.04em}
 .rdot{fill:var(--card);stroke:var(--tx2);stroke-width:2}.rdot.stop{fill:var(--acc);stroke:var(--acc)}.rdot.past{opacity:.4}
+
+/* menu à gauche, en tiroir, par rubriques */
+#dd{left:calc(env(safe-area-inset-left,0px) + 10px);right:auto;top:calc(env(safe-area-inset-top,0px) + 74px);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:300px;overflow-y:auto;padding:8px}
+.ddh{font:700 12px var(--f);letter-spacing:.05em;text-transform:uppercase;color:var(--tx3);padding:12px 12px 4px}.ddh:first-child{padding-top:4px}
+#dd button[data-o],#dd button[data-t]{padding:9px 12px}
+.top .ic.menu{order:-1}
+#pinBtn.flash{color:var(--acc);background:color-mix(in srgb,var(--acc) 22%,var(--card))}
+#hBtn[aria-pressed="true"],#lumBtn[aria-expanded="true"]{color:var(--acc)}
+#hTog{display:none}#hstrip:not(.open){display:none}
+#lum{position:fixed;top:calc(env(safe-area-inset-top,0px) + 74px);right:calc(env(safe-area-inset-right,0px) + 10px);z-index:2500;width:320px;background:var(--card);border-radius:16px;padding:12px 14px;box-shadow:0 12px 40px rgba(0,0,0,.45);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+#lum.hide{display:none}.lumh{font:700 12px var(--f);letter-spacing:.05em;text-transform:uppercase;color:var(--tx3)}.lumn{font-size:13px;color:var(--tx2);line-height:1.35}
+#lumR{width:100%;accent-color:var(--acc);height:32px}
+#dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:4000}
+#pinList{padding:6px 14px 14px;overflow-y:auto}.pinr{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.pinr b{font:700 18px var(--fd)}.pinr .pm{color:var(--tx2);font-size:13px}.pinr input{flex:1;min-width:0;font:15px var(--f);background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:6px;width:100%}.pinr .pc{flex:1;min-width:0}
+.rpin{fill:var(--ltv);stroke:var(--card);stroke-width:1.5}
 </style>
 </head>
 <body>
@@ -350,7 +365,7 @@ body.d2 .snx{flex:1}body.d2 .snt{flex-direction:column;gap:2px}
  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></symbol>
- <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+ <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol><symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
  <symbol id="i-fold" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
@@ -359,6 +374,7 @@ body.d2 .snx{flex:1}body.d2 .snt{flex-direction:column;gap:2px}
 <div class="shell">
 <div class="drv">
  <header class="top">
+  <button class="ic menu" id="openMenu" aria-label="Menu" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button>
   <div class="inst">
    <div class="cell"><span class="lab">Train</span><span class="tv" id="ficheT">—</span></div>
    <div class="cell"><span class="lab">KVB réglé</span><span class="tv sm" id="kvbChip">—</span></div>
@@ -366,9 +382,11 @@ body.d2 .snx{flex:1}body.d2 .snt{flex-direction:column;gap:2px}
    <div class="cell"><span class="lab">PK</span><span class="tv" id="pk">—</span></div>
   </div>
   <span class="grow"></span>
-  <button class="ic" id="sideBtn" aria-label="Étude de ligne" aria-pressed="false"><svg class="i"><use href="#i-doc"/></svg></button>
-  <button class="ic" id="play" aria-label="Lecture"><svg class="i"><use href="#i-play"/></svg></button>
-  <button class="ic menu" id="openMenu" aria-label="Menu" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button>
+  <button class="ic hide" id="sideBtn" aria-label="Étude de ligne" aria-pressed="false"><svg class="i"><use href="#i-doc"/></svg></button>
+  <button class="ic" id="play" aria-label="Lecture de la simulation"><svg class="i"><use href="#i-play"/></svg></button>
+  <button class="ic" id="pinBtn" aria-label="Noter le PK actuel pour plus tard"><svg class="i"><use href="#i-pin"/></svg></button>
+  <button class="ic" id="hBtn" aria-label="Horaires" aria-pressed="false"><svg class="i"><use href="#i-clock"/></svg></button>
+  <button class="ic" id="lumBtn" aria-label="Luminosité et thème" aria-expanded="false"><svg class="i"><use href="#i-sun"/></svg></button>
  </header>
  <div id="nban" class="hide"><div class="nb1"><span class="nbl" id="nbL"></span><span class="nbn" id="nbN"></span><span class="np" id="nbD"></span></div><div class="nb2" id="nbT"></div><div class="nb3" id="nbR"></div></div>
  <div id="hstrip"><button id="hTog" aria-expanded="false"><svg class="i"><use href="#i-fold"/></svg>Horaires</button><div id="hList"></div></div>
@@ -396,26 +414,41 @@ body.d2 .snx{flex:1}body.d2 .snt{flex-direction:column;gap:2px}
 </div>
 
 <div id="dd" class="hide" role="menu">
- <button data-o="map" role="menuitem">Carte</button>
- <button data-o="fiche" role="menuitem">Fiche train</button>
- <button data-o="pdf" role="menuitem">Étude de ligne (afficher / replier)</button>
- <button data-o="liv" role="menuitem">Livrets de ligne</button>
- <label class="ddsel">Engin moteur <select id="emSel" onchange="emSetLoco(this.value)"><option>E4000</option></select></label>
- <button data-o="em" role="menuitem">Restrictions de l’engin sur cette fiche</button><button data-o="rec" role="menuitem">Enregistrements de conduite</button>
- <button data-o="sch" role="menuitem">Schémas de l’avis DEFIT</button>
- <hr>
- <button data-o="chk" role="menuitem">Checklist de départ <span class="chkb" id="chkBadge2"></span></button>
- <button data-t="M" role="menuitem">Conduite et simulation</button>
+ <div class="ddh">Ma fiche</div>
  <button data-t="I" role="menuitem">Importer une fiche</button>
+ <button data-o="fiche" role="menuitem">Fiche train</button>
  <button data-t="K" role="menuitem">KVB</button>
  <button data-t="L" role="menuitem">LTV</button>
- <button data-t="G" role="menuitem">Géométrie et profil</button>
  <button data-t="D" role="menuitem">Avis DEFIT</button>
- <hr>
- 
- <div class="ddrow"><span>Thème</span><div class="sw" id="thSw2"><button data-t2="jour">Jour</button><button data-t2="soir">Sombre</button><button data-t2="nuit">Nuit</button></div></div>
+ <div class="ddh">Ligne</div>
+ <button data-o="liv" role="menuitem">Livrets de ligne</button>
+ <button data-o="pdf" role="menuitem">Étude de ligne</button>
+ <button data-o="map" role="menuitem">Carte</button>
+ <div class="ddh">Engin</div>
+ <label class="ddsel">Engin moteur <select id="emSel" onchange="emSetLoco(this.value)"><option>E4000</option></select></label>
+ <button data-o="em" role="menuitem">Restrictions sur cette fiche</button>
+ <div class="ddh">Conduite</div>
+ <button data-o="chk" role="menuitem">Checklist de départ <span class="chkb" id="chkBadge2"></span></button>
+ <button data-o="pins" role="menuitem">PK notés <span class="chkb" id="pinBadge"></span></button>
+ <button data-o="rec" role="menuitem">Enregistrements de conduite</button>
+ <button data-t="M" role="menuitem">Mode GPS ou simulation</button>
+ <div class="ddh">Plus</div>
+ <button data-t="G" role="menuitem">Géométrie et profil</button>
+ <button data-o="sch" role="menuitem">Schémas de l’avis DEFIT</button>
 </div>
 
+<div id="lum" class="hide" role="dialog" aria-label="Luminosité">
+ <div class="lumh">Luminosité de l’appli</div>
+ <input type="range" id="lumR" min="25" max="100" step="5" aria-label="Luminosité">
+ <div class="lumn">Assombrit l’appli en plus du réglage de l’iPad (centre de contrôle), qu’une page web ne peut pas changer.</div>
+ <div class="lumh">Thème</div>
+ <div class="sw" id="thSw3"><button data-t3="auto">Auto</button><button data-t3="jour">Jour</button><button data-t3="soir">Sombre</button><button data-t3="nuit">Nuit</button></div>
+ <div class="lumn" id="lumAuto"></div>
+</div>
+<div id="dim" aria-hidden="true"></div>
+<div id="ovPins" class="ov hide" role="dialog" aria-label="PK notés"><div class="ovbox">
+ <div class="bar"><span class="ttl ovt">PK notés</span><span class="grow"></span><button class="btn sm" id="pinExp">Exporter</button><button class="btn sm" id="pinClr">Tout effacer</button><button class="ic ovx" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div>
+ <div id="pinList"></div></div></div>
 <div id="ovMap" class="ov hide" role="dialog" aria-label="Carte"><div class="ovbox">
  <div class="bar"><span class="ttl ovt">Carte</span><span class="small muted" id="mapSt"></span><button class="ic on" id="follow" aria-pressed="true" aria-label="Suivre le train"><svg class="i"><use href="#i-loc"/></svg></button><button class="ic" id="theme" aria-label="Mode nuit"><svg class="i"><use href="#i-moon"/></svg></button><button class="ic ovx" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button></div>
  <div class="mapw"><div id="map"></div></div></div></div>
@@ -1625,6 +1658,7 @@ function drawRoute(i,f,ok){const box=$("#route");if(!box)return;const W=box.clie
  if(ok&&typeof ecoDraw==="function")ecoDraw(q,X,Ys,d0,d1,cur);
  /* déclivité en cours (pastille du bas) */
  {const g=ok&&!viewOff?gradAt(cur):ok?gradAt(cur):null,E=$("#gradNow");if(E){const cc=ok&&typeof declAt==="function"?declAt(cur):null;E.textContent=(g&&g.g!=null?gradTxt(g.g,g.src):"")+(cc?(g&&g.g!=null&&g.src!=="U"?" · ":"")+"car. "+(cc.r!=null?"↗"+cc.r:"")+(cc.p!=null?" ↘"+cc.p:"")+" ‰":"");E.title=cc?carTxt(cc):"";E.dataset.s=g&&g.g!=null?(g.g>=1?"r":g.g<=-1?"p":"0"):""}}
+ if(typeof pinsDraw==="function")pinsDraw(q,X,yT,d0,d1);
  /* points de passage, en bas */
  const occ=[],pts=[];for(let j=0;j<rows.length;j++)if(vis(Dc[j]))pts.push(j);pts.sort((a,b)=>(isStop(rows[b])-isStop(rows[a]))||(!!rows[b].train-!!rows[a].train)||a-b);
  const lane=DUI?[yT+46,yT+88]:[yAx-62,yAx-22],lab=[];
@@ -1810,6 +1844,39 @@ async function recMenu(){const all=await recAll(),n=all.length,pts=all.reduce((a
  else if(c==="3"){const r=prompt("Dépôt GitHub PRIVÉ (propriétaire/nom) :",repo||"luxhuache-tech/Repere-trajet");if(r==null)return;const t=prompt("Jeton GitHub (accès Contents en écriture à ce seul dépôt). Laisse vide pour garder l'actuel, « - » pour désactiver :","");
   store("recRepo",r.trim());if(t==="-"){store("recTok",null);store("recRepo",null)}else if(t)store("recTok",t.trim());setSt("ok","Envoi automatique "+(store("recTok")?"réglé.":"désactivé."))}
  else if(c==="4"&&confirm("Effacer tous les enregistrements de conduite de l’iPad ?")){for(const T of all)await idbSet("trajet:"+T.id,null);store("trajets","[]");REC.trip=null;setSt("ok","Enregistrements effacés.")}}
+/* ---------- barre du haut : PK noté (punaise), horaires, luminosité et thème ---------- */
+let LASTCUR=null;
+const PINS={get l(){try{return JSON.parse(store("pins")||"[]")}catch(e){return[]}},set l(v){store("pins",JSON.stringify(v));pinBadge()}};
+function pinBadge(){const b=$("#pinBadge");if(b)b.textContent=PINS.l.length||""}
+/* une touche : on note le PK actuel, la ligne, le point le plus proche, l'heure et le train ; la note se met plus tard */
+function pinAdd(){if(!rows.length||LASTCUR==null){setSt("warn","Pas de position : rien à noter.");return}
+ const cur=LASTCUR;let j=0;while(j<Dc.length-1&&Dc[j+1]<=cur)j++;const r=rows[j],nx=rows[j+1];
+ const near=nx&&Math.abs(Dc[j+1]-cur)<Math.abs(cur-Dc[j])?nx:r;const pkT=($("#pk").textContent||"").replace(/^≈\s*/,"");
+ const pk=parseFloat(pkT.replace(",","."));const cl=geo.sec&&geo.sec[r.sec]?geo.sec[r.sec].split("/")[0]:"";
+ const L=PINS.l;L.push({id:Date.now(),t:Date.now(),pk:isNaN(pk)?null:pk,cl,near:stopName(near),train:($("#ficheT")||{}).textContent||"",note:""});PINS.l=L;
+ const B=$("#pinBtn");B.classList.add("flash");setTimeout(()=>B.classList.remove("flash"),900);setSt("ok","PK "+pkT+" noté"+(cl?" (ligne "+cl+")":"")+" — à retrouver dans le menu, PK notés.");lastRow=-1}
+function pinOpen(){pinRender();openOv("#ovPins")}
+function pinRender(){const E=$("#pinList");if(!E)return;const L=PINS.l.slice().reverse();
+ E.innerHTML=L.length?L.map(p=>{const d=new Date(p.t);const dt=d.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+  return'<div class="pinr" data-id="'+p.id+'"><div class="pc"><b>PK '+(p.pk!=null?fk(p.pk):"?")+"</b>"+(p.cl?' <span class="pm">ligne '+esc(p.cl)+"</span>":"")+'<div class="pm">'+dt+(p.train?" · train "+esc(p.train):"")+(p.near?" · près de "+esc(p.near):"")+'</div><input placeholder="Ajouter une note…" value="'+esc(p.note||"")+'"></div><button class="ic pdel" aria-label="Supprimer"><svg class="i"><use href="#i-x"/></svg></button></div>'}).join(""):'<p class="muted">Aucun PK noté. Pendant la conduite, touche la punaise en haut à droite : le PK actuel est noté tout de suite, tu ajoutes la note plus tard ici.</p>';
+ E.querySelectorAll(".pinr").forEach(R=>{const id=+R.dataset.id;R.querySelector("input").onchange=e=>{const L=PINS.l;const p=L.find(p=>p.id===id);if(p){p.note=e.target.value;PINS.l=L}};
+  R.querySelector(".pdel").onclick=()=>{PINS.l=PINS.l.filter(p=>p.id!==id);pinRender();lastRow=-1}})}
+function pinExport(){const L=PINS.l;if(!L.length)return;const txt=L.map(p=>new Date(p.t).toLocaleString("fr-FR")+" ; train "+(p.train||"")+" ; ligne "+(p.cl||"")+" ; PK "+(p.pk!=null?fk(p.pk):"?")+" ; près de "+(p.near||"")+" ; "+(p.note||"")).join("\n");
+ if(navigator.share)navigator.share({title:"PK notés",text:txt}).catch(()=>{});else{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/plain"}));a.download="pk-notes.txt";a.click()}}
+/* punaises sur la bande de voie, pour les PK notés sur la même ligne */
+function pinsDraw(q,X,yT,d0,d1){const L=PINS.l;if(!L.length||!rows.length)return;const secs=[...new Set(rows.map(r=>r.sec))];
+ for(const p of L){if(p.pk==null||!p.cl)continue;for(const sec of secs){const s=geo.sec&&geo.sec[sec];if(!s||s.split("/")[0]!==p.cl)continue;const R=secRange(sec);if(!R||p.pk<R[0]-.05||p.pk>R[1]+.05)continue;
+  const d=pkToD(sec,p.pk);if(d==null||d<d0||d>d1)continue;const x=X(d);q.push('<path d="M'+x+" "+(yT-15)+"l-6 -10h12z\" class=\"rpin\"><title>"+esc((p.note||"PK noté")+" — PK "+fk(p.pk))+"</title></path>");break}}}
+/* luminosité : voile noir par-dessus l'appli (la luminosité de l'écran elle-même n'est pas accessible à une page web) */
+function lumSet(v){v=Math.max(25,Math.min(100,+v||100));store("lum",v);const D=$("#dim");if(D)D.style.opacity=((100-v)/100*.8).toFixed(3);const R=$("#lumR");if(R)R.value=v}
+/* thème automatique selon la hauteur du soleil, là où est le train (sinon en Champagne) */
+function sunElev(t,lat,lon){const r=Math.PI/180,d=t/864e5+2440587.5-2451545,g=(357.529+.98560028*d)*r,q=280.459+.98564736*d,L=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*r,e=(23.439-3.6e-7*d)*r;
+ const ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),dec=Math.asin(Math.sin(e)*Math.sin(L)),gmst=(18.697374558+24.06570982441908*d)%24,H=(gmst*15+lon)*r-ra;
+ return Math.asin(Math.sin(lat*r)*Math.sin(dec)+Math.cos(lat*r)*Math.cos(dec)*Math.cos(H))/r}
+function themeAuto(){if(store("themeMode")!=="auto")return;const lat=gps&&gps.lat!=null?gps.lat:48.3,lon=gps&&gps.lon!=null?gps.lon:4.1,el=sunElev(Date.now(),lat,lon);
+ const t=el>2?"jour":el>-6?"soir":"nuit";if(document.documentElement.dataset.theme!==t)setTheme(t,true);const A=$("#lumAuto");if(A)A.textContent="Auto : "+(t==="jour"?"Jour, soleil levé":t==="soir"?"Sombre, crépuscule":"Nuit, soleil couché")+"."}
+function themeMode(m){store("themeMode",m);if(m==="auto")themeAuto();else setTheme(m);lumUI()}
+function lumUI(){const m=store("themeMode")||document.documentElement.dataset.theme||"soir";document.querySelectorAll("#thSw3 button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t3===m));const A=$("#lumAuto");if(A&&m!=="auto")A.textContent=""}
 
 
 /* ---------- lecture du PDF de la fiche ---------- */
@@ -1978,7 +2045,7 @@ function frame(now){
  if(zl)nx+=(nx?" · ":"")+'<b style="color:var(--ltv)">LTV '+zl.k.v+"</b> dans "+km(zl.d1);
  $("#nx").innerHTML=nx;
  renderNext(i,cur,spd,km);
- showDelay(cur,now);renderBanner();emShow(cur);ecoTick(cur,spd,now,true);sirRender(now,cur);recTick(cur,spd,now);
+ showDelay(cur,now);renderBanner();emShow(cur);ecoTick(cur,spd,now,true);sirRender(now,cur);recTick(cur,spd,now);LASTCUR=cur;
  /* numéro de train valable à cet endroit (change à la parité) */
  {const t=curTrain(i)||store("trainNo")||"—",E=$("#ficheT");if(E&&E.textContent!==t)E.textContent=t}
  if(DR.show)setSt("warn","Défilement automatique à "+Math.round(DR.v*3.6)+" km/h : "+DR.why.replace(/\.$/,"")+".");autoC(cur,spd);
@@ -2039,7 +2106,7 @@ function mapPos(p,ok){if(!map)return;if(!p){if(map.hasLayer(mk))mk.remove();retu
  /* en simulation arrêtée ou en mode manuel, la carte suit plutôt ta vraie position si le GPS en donne une */
  const meOk=gps&&Date.now()-gps.ts<15000;if(follow&&(mode==="gps"||!meOk||(mode==="sim"&&sim.run)))map.setView([p[1],p[0]],Math.max(map.getZoom(),13),{animate:true})}
 $("#follow").onclick=()=>{follow=!follow;setFollow()};
-function setTheme(t){document.documentElement.dataset.theme=t;store("theme",t);$("#theme").classList.toggle("on",t==="nuit");$("#theme").setAttribute("aria-pressed",t==="nuit");document.querySelector('meta[name="theme-color"]').content=t==="nuit"?"#070707":t==="jour"?"#e6e9e6":"#15181a";document.querySelectorAll("#thSw button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===t));document.querySelectorAll("#thSw2 button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t2===t));if(rows.length)lastRow=-1;drawGeo(true)}
+function setTheme(t,fromAuto){document.documentElement.dataset.theme=t;store("theme",t);if(!fromAuto&&store("themeMode")==='auto')store("themeMode",t);if(typeof lumUI==='function')lumUI();$("#theme").classList.toggle("on",t==="nuit");$("#theme").setAttribute("aria-pressed",t==="nuit");document.querySelector('meta[name="theme-color"]').content=t==="nuit"?"#070707":t==="jour"?"#e6e9e6":"#15181a";document.querySelectorAll("#thSw button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===t));document.querySelectorAll("#thSw2 button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t2===t));if(rows.length)lastRow=-1;drawGeo(true)}
 $("#theme").onclick=()=>setTheme(document.documentElement.dataset.theme==="nuit"?"soir":"nuit");
 
 /* ---------- étude de ligne (PDF libre) ---------- */
@@ -2094,7 +2161,7 @@ function startGps(){
 }
 function stopGps(){if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null}}
 function playIcon(){$("#play use").setAttribute("href",sim.run?"#i-pause":"#i-play")}
-function setMode(m){mode=m;netState=null;if(m!=="sim"&&typeof loadBuiltinGeo==="function"&&rows.length)loadBuiltinGeo();store("mode",m);["Sim","Man","Gps"].forEach(k=>$("#m"+k).setAttribute("aria-pressed",m===k.toLowerCase()));$("#simBox").classList.toggle("hide",m!=="sim");$("#play").classList.toggle("hide",m!=="sim");$("#manFoot").classList.toggle("hide",m!=="man");sim.run=false;playIcon();stopGps();trkReset();lastRow=-1;if(m!=="sim")startGps()}
+function setMode(m){mode=m;netState=null;$("#play").classList.toggle("hide",m!=="sim");if(m!=="sim"&&typeof loadBuiltinGeo==="function"&&rows.length)loadBuiltinGeo();store("mode",m);["Sim","Man","Gps"].forEach(k=>$("#m"+k).setAttribute("aria-pressed",m===k.toLowerCase()));$("#simBox").classList.toggle("hide",m!=="sim");$("#play").classList.toggle("hide",m!=="sim");$("#manFoot").classList.toggle("hide",m!=="man");sim.run=false;playIcon();stopGps();trkReset();lastRow=-1;if(m!=="sim")startGps()}
 function setMid(v){}
 function setZoom(k){zoneKm=k;store("zoneKm",String(k));document.querySelectorAll("#zoomSw button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.k===k))}
 
@@ -2113,7 +2180,7 @@ function openOv(id){document.querySelectorAll(".ov").forEach(o=>o.classList.add(
 document.querySelectorAll(".ovx").forEach(b=>b.onclick=()=>b.closest(".ov").classList.add("hide"));
 function setSide(o){$("#side").classList.toggle("hide",!o);$("#sideBtn").classList.toggle("on",o);$("#sideBtn").setAttribute("aria-pressed",o);store("side",o?"1":"0");lastRow=-1;if(o)setTimeout(()=>sideTab==="liv"?(LIV.cur&&LIV.doc?livRender(true):renderLiv()):renderStudy(),60);if(map)setTimeout(()=>map.invalidateSize(),60)}
 $("#sideBtn").onclick=()=>setSide($("#side").classList.contains("hide"));$("#sideClose").onclick=()=>setSide(false);
-dd.querySelectorAll("button[data-o]").forEach(b=>b.onclick=()=>{ddOpen(false);const o=b.dataset.o;if(o==="sch")openSchema(null);else if(o==="chk")openCheck(false);else if(o==="pdf"){setSideTab("etude");setSide(true)}else if(o==="liv"){setSideTab("liv");setSide(true)}else if(o==="em")emMenu();else if(o==="rec")recMenu();else if(o==="eco"){ECO.on=!ECO.on;store("eco",ECO.on?"1":"0");ECO.plan=null;lastRow=-1}else openOv({map:"#ovMap",fiche:"#ovFiche"}[o])});
+dd.querySelectorAll("button[data-o]").forEach(b=>b.onclick=()=>{ddOpen(false);const o=b.dataset.o;if(o==="pins")pinOpen();else if(o==="sch")openSchema(null);else if(o==="chk")openCheck(false);else if(o==="pdf"){setSideTab("etude");setSide(true)}else if(o==="liv"){setSideTab("liv");setSide(true)}else if(o==="em")emMenu();else if(o==="rec")recMenu();else if(o==="eco"){ECO.on=!ECO.on;store("eco",ECO.on?"1":"0");ECO.plan=null;lastRow=-1}else openOv({map:"#ovMap",fiche:"#ovFiche"}[o])});
 dd.querySelectorAll("button[data-t]").forEach(b=>b.onclick=()=>{ddOpen(false);view(b.dataset.t);$("#menu").classList.remove("hide")});
 dd.querySelectorAll("button[data-t2]").forEach(b=>b.onclick=()=>setTheme(b.dataset.t2));
 
@@ -2131,7 +2198,12 @@ $("#livIn").onclick=()=>{LIV.zoom=Math.min(3,LIV.zoom*1.25);livRender(true)};$("
 $("#chkX").onclick=$("#chkGo").onclick=()=>$("#chkv").classList.add("hide");
 $("#chkReset").onclick=()=>openCheck(true);
 $("#closeMenu").addEventListener("click",()=>{if(chkBack){chkBack=false;openCheck(false)}});
-$("#hTog").onclick=()=>{hOpen=!hOpen;store("hOpen",hOpen?"1":"0");renderHours(Math.min(rows.length-1,Math.floor(s)),true)};
+$("#hTog").onclick=()=>{hOpen=!hOpen;store("hOpen",hOpen?"1":"0");renderHours(Math.min(rows.length-1,Math.floor(s)),true);$("#hBtn").setAttribute("aria-pressed",hOpen)};
+$("#hBtn").onclick=()=>$("#hTog").onclick();$("#hBtn").setAttribute("aria-pressed",!!hOpen);
+$("#pinBtn").onclick=pinAdd;$("#pinClr").onclick=()=>{if(PINS.l.length&&confirm("Effacer tous les PK notés ?")){PINS.l=[];pinRender();lastRow=-1}};$("#pinExp").onclick=pinExport;
+{const LU=$("#lum"),LB=$("#lumBtn");const lo=o=>{LU.classList.toggle("hide",!o);LB.setAttribute("aria-expanded",o);if(o)lumUI()};LB.onclick=()=>lo(LU.classList.contains("hide"));
+ document.addEventListener("pointerdown",e=>{if(!LU.classList.contains("hide")&&!LU.contains(e.target)&&!LB.contains(e.target))lo(false)});
+ $("#lumR").oninput=e=>lumSet(e.target.value);document.querySelectorAll("#thSw3 button").forEach(b=>b.onclick=()=>themeMode(b.dataset.t3))}
 $("#schClose").onclick=()=>{$("#schv").classList.add("hide");schZoom=1};
 $("#schIn").onclick=()=>{schZoom=Math.min(4,schZoom*1.3);drawSchema()};$("#schOut").onclick=()=>{schZoom=Math.max(.6,schZoom/1.3);drawSchema()};
 $("#schAll").onclick=()=>openSchema(null);
@@ -2152,7 +2224,7 @@ $("#file").onchange=async e=>{
 try{const r=JSON.parse(store("rows")||"null"),d=JSON.parse(store("defit")||"[]");if(r&&r.length){rows=flamExt(r);defit=d}}catch(e){}
 $("#taL").value=store("ltv")||"";ltv=parseLtv($("#taL").value);
 $("#defit").textContent=defit.length?defit.join("\n\n———\n\n"):"Aucun avis chargé.";
-buildD();buildT();setTheme(["nuit","jour"].includes(store("theme"))?store("theme"):"soir");chkCount();document.querySelectorAll("#thSw button").forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
+buildD();buildT();setTheme(["nuit","jour"].includes(store("theme"))?store("theme"):"soir",true);lumSet(store("lum")||100);themeAuto();setInterval(themeAuto,60000);pinBadge();lumUI();chkCount();document.querySelectorAll("#thSw button").forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
 renderList();renderCond();renderGeo();renderKvb();renderLtvSug();initMap();zoneKm=2;setMid(midView==="list"?"list":"zone");setMode(["sim","man","gps"].includes(store("mode"))?store("mode"):"sim");
 if(rows.length&&!Object.keys(geo.lines).length)loadBuiltinGeo();
 profMsg(profInfo());upgradeProfile();if(rows.length&&Object.keys(geo.sec||{}).length)buildProfile();
