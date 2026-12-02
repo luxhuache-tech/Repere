@@ -1606,12 +1606,36 @@ function sncfGrad(D,cl,rg,pk){let best=null;for(const x of D)if(x[0]===cl&&x[1]=
  const h=hectoGrad(cl,pk);return h==null?null:Math.round(h*10)/10}
 let profState={busy:false,pct:0,step:"",err:""};
 function profStep(step,pct){profState.step=step;profState.pct=pct;profMsg("Profil : "+step+(pct!=null?" ("+Math.round(pct*100)+" %)":"")+"…")}
-function finishProfile(S,sig,info,D){for(const sec of [...new Set(S.map(x=>x.sec))])shapeSection(S.filter(x=>x.sec===sec).sort((a,b)=>a.pk-b.pk),D,sncfGrad);
+/* Voies dont le profil n'est pas celui de la déclivité SNCF Réseau (un seul profil par ligne, pris sur l'autre voie) :
+   dans ce sens de marche, la pente vient de l'altitude des voies BD TOPO.
+   020000 sens pair (PK décroissants), de la bif de Chaumont au S 302,2 : la voie 2 descend fort (~10 ‰) puis remonte
+   jusqu'un peu après le sémaphore 6 (livret 1162 : sens pair rampe 5, pente 11 ; les données SNCF n'ont qu'une pente de 6 ‰). */
+const PROF_VOIE=[{cl:"020000",dir:-1,a:301.9,b:304.9,r:5,p:11}],PROF_REV="6";
+function secDir(sec){const R=secRows(sec);return R.length>1?Math.sign(R[R.length-1][0].pk-R[0][0].pk)||1:1}
+function gradFor(sec){const dir=secDir(sec);return(D,cl,rg,pk)=>PROF_VOIE.some(x=>x.cl===cl&&x.dir===dir&&pk>=x.a&&pk<=x.b)?null:sncfGrad(D,cl,rg,pk)}
+/* sur ces voies, pente lue de près sur l'altitude BD TOPO (lissage léger : une bosse de 500 m reste visible), bornée par le livret */
+function voieFix(T,dir){if(!T.length)return;const n=T.length;
+ const zm=k=>{const w=[k-1,k,k+1].filter(j=>j>=0&&j<n&&T[j].z!=null).map(j=>T[j].z).sort((a,b)=>a-b);return w.length?w[w.length>>1]:null};
+ for(const x of PROF_VOIE){if(x.dir!==dir)continue;const I=[];for(let i=0;i<n;i++)if(T[i].cl===x.cl&&T[i].pk>=x.a-1e-6&&T[i].pk<=x.b+1e-6)I.push(i);if(I.length<5)continue;
+  const raw=I.map(i=>{let sx=0,sy=0,sxx=0,sxy=0,c=0;for(let k=i-2;k<=i+2;k++){if(k<0||k>=n)continue;const y=zm(k);if(y==null)continue;const u=T[k].pk-T[i].pk;sx+=u;sy+=y;sxx+=u*u;sxy+=u*y;c++}
+   const den=c*sxx-sx*sx;if(c<3||den<=0)return null;const t=(c*sxy-sx*sy)/den*dir;return Math.max(-x.p,Math.min(x.r,t))*dir});
+  if(raw.some(v=>v==null))continue;
+  /* sections : valeurs voisines (±2 ‰) regroupées, sections de moins de 300 m fusionnées avec la plus proche */
+  let G=[];raw.forEach((v,k)=>{const g=G[G.length-1];if(g&&Math.abs(v-g.s/g.c)<=2){g.s+=v;g.c++;g.e=k}else G.push({a:k,e:k,s:v,c:1})});
+  for(;;){let j=-1;G.forEach((g,k)=>{if(g.c<3&&(j<0||g.c<G[j].c))j=k});if(j<0||G.length<2)break;const g=G[j],L=G[j-1],R=G[j+1],m=g.s/g.c;
+   const t=!L?R:!R?L:Math.abs(L.s/L.c-m)<=Math.abs(R.s/R.c-m)?L:R;t.a=Math.min(t.a,g.a);t.e=Math.max(t.e,g.e);t.s+=g.s;t.c+=g.c;G.splice(j,1)}
+  for(const g of G)for(let k=g.a;k<=g.e;k++){const s=T[I[k]];s.g=Math.round(g.s/g.c);s.src="I";s.b=k===g.a?1:0}
+  /* altitude : intégrée sur la zone, raccordée aux deux bouts */
+  const i0=I[0],i1=I[I.length-1],z0=T[i0].zs;if(z0==null)continue;const zz=[z0];for(let k=1;k<I.length;k++)zz.push(zz[k-1]+T[I[k-1]].g*(T[I[k]].pk-T[I[k-1]].pk));
+  const nx=i1+1<n?T[i1+1]:null,mis=nx&&nx.zs!=null?nx.zs-(zz[zz.length-1]+T[i1].g*(nx.pk-T[i1].pk)):0;
+  I.forEach((i,k)=>T[i].zs=Math.round((zz[k]+mis*k/I.length)*10)/10)}}
+function shapeAll(S,D){for(const sec of [...new Set(S.map(x=>x.sec))]){const T=S.filter(x=>x.sec===sec).sort((a,b)=>a.pk-b.pk);shapeSection(T,D,gradFor(sec));voieFix(T,secDir(sec))}}
+function finishProfile(S,sig,info,D){shapeAll(S,D);
  info.nS=S.filter(x=>x.src==="S").length;info.nI=S.length-info.nS;
  prof={sig,v:4,s:S.map(s=>[s.sec,s.pk,s.zs==null?null:s.zs,s.g,s.src||"",s.o?s.o[0]:"",s.z==null?null:Math.round(s.z*10)/10,s.b||0,s.on||""]),info};
  store("prof",JSON.stringify(prof));profD=null;lastRow=-1}
 async function buildProfile(force){if(profBusy)return;if(!rows.length||!Object.keys(geo.sec||{}).length)return;
- const sig=JSON.stringify([rows.length,rows[0].pk,rows[rows.length-1].pk,geo.sec,Object.values(JX).map(x=>[x.sec,x.from,x.to].join(":"))]);
+ const sig=JSON.stringify([rows.length,rows[0].pk,rows[rows.length-1].pk,geo.sec,Object.values(JX).map(x=>[x.sec,x.from,x.to].join(":")),PROF_REV]);
  /* un profil sans aucune altitude n'est pas gardé : on réessaie */
  const empty=prof&&prof.s&&!prof.s.some(x=>x[2]!=null);
  if(!force&&prof&&prof.sig===sig&&!empty&&!(prof.info&&prof.info.osm===false&&prof.info.retry!==false)&&!(prof.info&&prof.info.ign===false&&navigator.onLine))return;
@@ -1653,7 +1677,7 @@ let profD=null,profDsig="";
 async function upgradeProfile(){if(!prof||prof.v>=4||!prof.s)return;const D=await loadDecl();
  const S=prof.s.map(x=>{const[sec,pk]=x,k=(geo.sec&&geo.sec[sec]||"/").split("/");return{sec,pk,z:prof.v>=2?x[6]:x[2],o:x[5]||null,cl:k[0],rg:+k[1]||1}});
  await loadHecto(S.map(s=>s.cl));for(const s of S){const t=hectoTun(s.cl,s.pk);if(t!=null){s.o="t";s.on=t}}
- for(const sec of [...new Set(S.map(x=>x.sec))])shapeSection(S.filter(x=>x.sec===sec).sort((a,b)=>a.pk-b.pk),D,sncfGrad);
+ shapeAll(S,D);
  prof.s=S.map(x=>[x.sec,x.pk,x.zs??null,x.g,x.src||"",x.o?x.o[0]:"",x.z,x.b||0,x.on||""]);prof.v=4;prof.info.nS=S.filter(x=>x.src==="S").length;prof.info.nI=S.length-prof.info.nS;
  store("prof",JSON.stringify(prof));profD=null;lastRow=-1;profMsg(profInfo())}
 function profPts(){if(!prof)return[];const sig=prof.sig+"|"+Dc.length+"|"+Dc[Dc.length-1]+"|"+(typeof declIntervals==="function"?declIntervals().length+":"+dcSig:"");if(profD&&profDsig===sig)return profD;
