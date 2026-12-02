@@ -1682,8 +1682,8 @@ function tw(t,font,est){try{if(twC===null){const c=document.createElement("canva
    traction maxi, marche sur l'erre avant chaque baisse de limite et chaque arrêt, freinage de service.
    On cherche la vitesse de croisière la plus basse qui tient l'horaire du prochain arrêt (arrivée).
    C'est un conseil : la signalisation, les limites et le KVB restent la référence. */
-/* recalé sur les trajets enregistrés (déc. 2026) : effort de démarrage ~260 kN, freinage de service ~0,18 m/s², résistance plus faible */
-const ECO={loco:{F0:260e3,P:2700e3,vmax:100},b:.18,dx:50,plan:null,t:0,on:true};
+/* recalé sur les trajets enregistrés (déc. 2026) : effort de démarrage ~260 kN, puissance à la jante ~1,75 MW (même valeur train léger et lourd), freinage de service ~0,18 m/s², résistance plus faible */
+const ECO={loco:{F0:260e3,P:1750e3,vmax:100},b:.18,dx:50,plan:null,t:0,on:true};
 /* résistance à l'avancement (daN/t) d'un train fret chargé, V en km/h */
 const ecoRes=V=>.6+V*V/8000;
 function ecoMass(){const m=parseFloat(String(kvb.mt||"").replace(",","."));return isFinite(m)&&m>50?m:null}
