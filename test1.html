@@ -1686,6 +1686,8 @@ function tw(t,font,est){try{if(twC===null){const c=document.createElement("canva
 const ECO={loco:{F0:260e3,P:1750e3,vmax:100},b:.18,dx:50,plan:null,t:0,on:true};
 /* résistance à l'avancement (daN/t) d'un train fret chargé, V en km/h */
 const ecoRes=V=>.6+V*V/8000;
+/* puissance à la jante selon la vitesse (km/h) : mesurée au cran max, ~1,75 MW jusqu'à 75 km/h puis elle s'essouffle (~1,3 MW à 85, ~0,95 MW à 95) */
+const ecoPow=V=>ECO.loco.P*(V<=75?1:Math.max(.4,1-.5*(V-75)/22));
 function ecoMass(){const m=parseFloat(String(kvb.mt||"").replace(",","."));return isFinite(m)&&m>50?m:null}
 /* tableau des pentes (‰, positif = rampe dans le sens de marche) aux points de la grille */
 function ecoGrad(D){const P=profPts().filter(p=>p.g!=null).sort((a,b)=>a.d-b.d);const g=new Float32Array(D.length);let k=0;
@@ -1700,7 +1702,7 @@ function ecoRun(G,Vc){const{D,lim,vb,gr,M}=G,n=D.length,ph=new Uint8Array(n),v=n
  let x=G.v0,t=0;v[0]=x;
  for(let i=0;i<n-1;i++){const V=x*3.6,dr=.01*(ecoRes(V)+gr[i])/1.06;let y,p;
   if(x>=vc[i]-.3&&vc[i]<tg[i]+.5&&i>0){y=Math.sqrt(Math.max(0,x*x-2*dx*dr));p=2;if(y>vb[i+1]){y=vb[i+1];p=3}}
-  else if(x<tg[i]-.4){const F=Math.min(L.F0,L.P/Math.max(x,1)),a=F/(M*1000*1.06)-dr;y=Math.sqrt(Math.max(0,x*x+2*dx*a));p=1;if(y>tg[i+1])y=Math.max(x,tg[i+1]);if(y>vb[i+1]){y=vb[i+1];p=3}}
+  else if(x<tg[i]-.4){const F=Math.min(L.F0,ecoPow(x*3.6)/Math.max(x,1)),a=F/(M*1000*1.06)-dr;y=Math.sqrt(Math.max(0,x*x+2*dx*a));p=1;if(y>tg[i+1])y=Math.max(x,tg[i+1]);if(y>vb[i+1]){y=vb[i+1];p=3}}
   else if(x>tg[i]+.4){/* au-dessus de la croisière : on ne « téléporte » pas à la croisière ; en erre on ralentit
      de ce que permet la résistance ; en descente (l'erre ne ralentit pas) on garde sa vitesse, sans freiner pour rien */
    if(dr>0){y=Math.max(tg[i+1],Math.sqrt(Math.max(0,x*x-2*dx*dr)));p=2}else{y=x;p=4}
