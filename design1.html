@@ -354,6 +354,46 @@ body.d2 .snx{flex:1}body.d2 .snt{flex-direction:column;gap:2px}
 #dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:4000}
 #pinList{padding:6px 14px 14px;overflow-y:auto}.pinr{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.pinr b{font:700 18px var(--fd)}.pinr .pm{color:var(--tx2);font-size:13px}.pinr input{flex:1;min-width:0;font:15px var(--f);background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:6px;width:100%}.pinr .pc{flex:1;min-width:0}
 .rpin{fill:var(--ltv);stroke:var(--card);stroke-width:1.5}
+/* Vue de conduite tablette */
+:root[data-theme="jour"] body.d1 {
+  --bg:#f6f7f8; --card:#fff; --card2:#edf2f6; --line:#dce2e7;
+  --tx:#111820; --tx2:#40505f; --tx3:#576572; --acc:#086ab2;
+  --cab-blue:#096bb4; --cab-on-blue:#fff;
+}
+body.d1 .drv {font-family:system-ui,sans-serif}
+body.d1 .top {align-items:center;gap:4px}
+body.d1 .top .ic {color:var(--cab-blue,var(--acc));background:transparent;border-radius:8px}
+body.d1 .top .ic:focus-visible {outline:2px solid currentColor}
+body.d1 .inst {border-radius:8px}
+body.d1 .inst .cell {padding-block:5px}
+:root[data-theme="jour"] body.d1 .inst .cell:first-child {background:#dcf4e5}
+body.d1 #sir {gap:0;align-items:stretch;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;box-shadow:0 2px 6px #0000000c}
+body.d1 #sir>div {flex:1 1 0;border-radius:0;padding:clamp(10px,2cqw,26px)}
+body.d1 #sir .sst {justify-content:center;text-align:center;gap:4px}
+body.d1 .sstt {font:750 clamp(22px,3.35cqw,44px)/1.08 system-ui,sans-serif;letter-spacing:-.025em;color:var(--tx)}
+body.d1 .sst.soft .sstt {font-size:clamp(20px,2.7cqw,32px)}
+body.d1 .sstc {justify-content:center;flex-wrap:wrap;gap:5px 12px}
+body.d1 .sstc .sckt {font:700 clamp(20px,2.55cqw,32px)/1.2 system-ui,sans-serif}
+body.d1 .state-line {display:flex;align-items:baseline;justify-content:center;gap:12px;flex-wrap:wrap}
+body.d1 .state-target {font:750 clamp(20px,3.35cqw,44px)/1 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body.d1 .state-target small {font-size:.36em}
+body.d1 .snx {display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+body.d1 .snn:not(.none) {align-self:center;white-space:normal;overflow-wrap:anywhere;text-align:center;text-transform:uppercase;background:var(--cab-blue,#255681);color:var(--cab-on-blue,#fff);border-radius:99px;padding:7px 18px;font:700 clamp(14px,1.7cqw,21px)/1.15 system-ui,sans-serif;margin:8px 0}
+body.d1 .spk {background:var(--cab-blue,#255681);color:#fff}
+body.d1 .snt b {font-size:1.04em}
+body.d1 #route {border-radius:6px}
+:root[data-theme="jour"] body.d1 .rband {fill:var(--tx);stroke:none}
+body.d1 .rtr,body.d1 .rsl {opacity:.12}
+body.d1 .rsp {stroke-width:2;stroke-dasharray:4 4}
+body.d1 .rcurve {stroke-width:3.5}
+body.d1 .rdot.stop {stroke:var(--card);stroke-width:1.5}
+@container (max-width:640px) {
+  body.d1 #sir>div {padding:8px}
+  body.d1 .ssts,body.d1 .snr,body.d1 .snd {font-size:12px}
+  body.d1 .top {gap:1px;flex-wrap:wrap}
+  body.d1 .snh {gap:4px}
+  body.d1 .inst .cell {padding-inline:6px}
+}
 </style>
 </head>
 <body>
@@ -1062,8 +1102,9 @@ function sirStateHTML(now,cur,P){const N=NEXT,dist=N&&cur!=null?N.d-cur:null;let
  if(N&&N.quai){lbl="Arrêt";big="À quai";cls="";c="";const t=N.t,tn=nowMin(now);if(t&&tn!=null){const m=((t.dep.v-tn)%1440+1440)%1440;sub=m<=0.05||m>720?"Départ prévu "+hTxt(t.dep):"Départ dans "+mmss(m)}}
  else if(N&&dist!=null&&dist<=2000){lbl="Prochain arrêt dans "+(dist<1000?Math.max(0,Math.round(dist/50)*50)+" m":(dist/1000).toFixed(1).replace(".",",")+" km");big="Arrêt en approche";cls="";c="";sub=P.cls==="rcF"&&P.v!=null?"Freinage, jusqu’à "+P.v+" km/h":P.nx||""}
  else if(!P.cls){/* pas de conseil possible : on le dit sans crier */big=P.t==="Masse KVB ?"?"Masse KVB à saisir":"Pas de conseil";cls="soft";sub=P.t==="Masse KVB ?"?"Menu ≡ → KVB, pour la conduite conseillée":""}
- else if(P.v!=null)sub=(P.t==="Freinage"?"jusqu’à ":P.t==="Maintien"?"à ":"objectif ")+P.v+" km/h"+(P.nx?" · "+P.nx:"");
- return'<div class="sst '+cls+'"'+(c?' style="--pc:'+c+'"':"")+'><div class="snl">'+esc(lbl)+'</div><div class="sstt">'+esc(big)+'</div>'+(sub?'<div class="ssts">'+esc(sub)+"</div>":"")+
+ else if(P.v!=null)sub=P.nx||"";
+ const target=P.cls && big===P.t && P.v!=null ? '<span class="state-target" aria-label="Vitesse conseillée">'+esc(String(P.v))+'<small> km/h</small></span>' : "";
+ return'<div class="sst '+cls+'"'+(c?' style="--pc:'+c+'"':"")+'><div class="snl">'+esc(lbl)+'</div><div class="state-line"><div class="sstt">'+esc(big)+'</div>'+target+'</div>'+(sub?'<div class="ssts">'+esc(sub)+"</div>":"")+
   '<div class="sstc"><span class="sckt">'+sirClock(now)+"</span>"+sirDelay()+"</div></div>"}
 
 /* ---------- lecture des LTV dans la fiche DEFIT ----------
@@ -1721,7 +1762,7 @@ function drawRoute(i,f,ok){const box=$("#route");if(!box)return;const W=box.clie
  if(!rows.length){RB.svg=null;box.innerHTML='<div class="empty">Aucune fiche chargée.<br>Menu ≡ → Importer une fiche.</div>';return}
  const cur=Dc[i]+f*seg(i),span=zoneKm*1000,dEnd=Dc[Dc.length-1];viewOff=Math.max(-span*.5,Math.min(viewOff,dEnd-cur));const d0=cur-span*.12+viewOff,d1=d0+span*1.12;routeGeom={d0,d1,W,cur};
  const X=d=>(d-d0)/(d1-d0)*W,vis=d=>d>=d0&&d<=d1;
- const sTop=DUI?(DUI===3?78:26):40,sBot=Math.round(H*(DUI?.58:.40)),pTop=Math.round(H*(DUI?.34:.22)),pBot=Math.round(H*(DUI?.66:.56)),yT=Math.round(H*(DUI?.70:.6)),yAx=H-22,q=[];
+ const sTop=DUI?(DUI===3?78:26):40,sBot=Math.round(H*(DUI===1?.70:DUI?.58:.40))-(DUI===1?14:0),pTop=Math.round(H*(DUI?.34:.22)),pBot=Math.round(H*(DUI?.66:.56)),yT=Math.round(H*(DUI?.70:.6)),yAx=H-22,q=[];
  const T=(x,y,t,c,a)=>q.push('<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" class="'+c+'"'+(a?' text-anchor="'+a+'"':"")+">"+esc(t)+"</text>");
  /* profil en long, en fond */
  const P=(typeof profPts==="function"?profPts():[]).filter(p=>p.d>=d0-600&&p.d<=d1+600&&p.z!=null);
@@ -2348,7 +2389,7 @@ $("#file").onchange=async e=>{
 try{const r=JSON.parse(store("rows")||"null"),d=JSON.parse(store("defit")||"[]");if(r&&r.length){rows=flamExt(r);defit=d}}catch(e){}
 $("#taL").value=store("ltv")||"";ltv=parseLtv($("#taL").value);
 $("#defit").textContent=defit.length?defit.join("\n\n———\n\n"):"Aucun avis chargé.";
-buildD();buildT();setTheme(["nuit","jour"].includes(store("theme"))?store("theme"):"soir",true);lumSet(store("lum")||100);themeAuto();setInterval(themeAuto,60000);pinBadge();lumUI();chkCount();document.querySelectorAll("#thSw button").forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
+buildD();buildT();setTheme(["nuit","jour","soir"].includes(store("theme"))?store("theme"):(DUI===1?"jour":"soir"),true);lumSet(store("lum")||100);themeAuto();setInterval(themeAuto,60000);pinBadge();lumUI();chkCount();document.querySelectorAll("#thSw button").forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
 renderList();renderCond();renderGeo();renderKvb();renderLtvSug();initMap();zoneKm=2;setMid(midView==="list"?"list":"zone");setMode(["sim","man","gps"].includes(store("mode"))?store("mode"):"sim");
 if(rows.length&&!Object.keys(geo.lines).length)loadBuiltinGeo();
 profMsg(profInfo());upgradeProfile();if(rows.length&&Object.keys(geo.sec||{}).length)buildProfile();

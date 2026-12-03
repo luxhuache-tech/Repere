@@ -382,7 +382,7 @@ body.d1 .snn:not(.none) {align-self:center;white-space:normal;overflow-wrap:anyw
 body.d1 .spk {background:var(--cab-blue,#255681);color:#fff}
 body.d1 .snt b {font-size:1.04em}
 body.d1 #route {border-radius:6px}
-body.d1 .rband {fill:var(--tx);stroke:none}
+:root[data-theme="jour"] body.d1 .rband {fill:var(--tx);stroke:none}
 body.d1 .rtr,body.d1 .rsl {opacity:.12}
 body.d1 .rsp {stroke-width:2;stroke-dasharray:4 4}
 body.d1 .rcurve {stroke-width:3.5}
@@ -394,7 +394,6 @@ body.d1 .rdot.stop {stroke:var(--card);stroke-width:1.5}
   body.d1 .snh {gap:4px}
   body.d1 .inst .cell {padding-inline:6px}
 }
-
 </style>
 </head>
 <body>
@@ -1763,7 +1762,7 @@ function drawRoute(i,f,ok){const box=$("#route");if(!box)return;const W=box.clie
  if(!rows.length){RB.svg=null;box.innerHTML='<div class="empty">Aucune fiche chargée.<br>Menu ≡ → Importer une fiche.</div>';return}
  const cur=Dc[i]+f*seg(i),span=zoneKm*1000,dEnd=Dc[Dc.length-1];viewOff=Math.max(-span*.5,Math.min(viewOff,dEnd-cur));const d0=cur-span*.12+viewOff,d1=d0+span*1.12;routeGeom={d0,d1,W,cur};
  const X=d=>(d-d0)/(d1-d0)*W,vis=d=>d>=d0&&d<=d1;
- const sTop=DUI?(DUI===3?78:26):40,sBot=Math.round(H*(DUI===1?.70:DUI?.58:.40)) - (DUI===1?14:0),pTop=Math.round(H*(DUI?.34:.22)),pBot=Math.round(H*(DUI?.66:.56)),yT=Math.round(H*(DUI?.70:.6)),yAx=H-22,q=[];
+ const sTop=DUI?(DUI===3?78:26):40,sBot=Math.round(H*(DUI===1?.70:DUI?.58:.40))-(DUI===1?14:0),pTop=Math.round(H*(DUI?.34:.22)),pBot=Math.round(H*(DUI?.66:.56)),yT=Math.round(H*(DUI?.70:.6)),yAx=H-22,q=[];
  const T=(x,y,t,c,a)=>q.push('<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" class="'+c+'"'+(a?' text-anchor="'+a+'"':"")+">"+esc(t)+"</text>");
  /* profil en long, en fond */
  const P=(typeof profPts==="function"?profPts():[]).filter(p=>p.d>=d0-600&&p.d<=d1+600&&p.z!=null);
@@ -1804,7 +1803,7 @@ function drawRoute(i,f,ok){const box=$("#route");if(!box)return;const W=box.clie
  for(const c of ch){pieces.push({a,b:c.d,v,lt,clr});a=c.d;v=c.v;lt=c.ltv;clr=c.clr}pieces.push({a,b:d1,v,lt,clr});
  /* échelle de vitesse graduée (tous les 20 km/h), comme sur Sirius */
  /* échelle : jusqu'à la plus haute limite visible (100 max, l'E4000 ne va pas plus vite), 30 si tout est à 30 */
- const vmx=Math.max(0,...pieces.filter(p=>p.b>cur).map(p=>p.v||0)),vtop=DUI===1?Math.max(40,Math.ceil((Math.max(vmx,...pieces.map(p=>p.v||0))||100)/20)*20):DUI?Math.max(30,Math.min(100,Math.ceil((vmx||100)/10)*10)):Math.ceil((Math.max(60,vmx)+10)/20)*20,Ys=v=>sBot-(Math.min(v,vtop)/vtop)*(sBot-sTop-(DUI?18:0)),gst=vtop<=50?10:20;
+ const vmx=Math.max(0,...pieces.filter(p=>p.b>cur).map(p=>p.v||0)),vtop=DUI?Math.max(30,Math.min(100,Math.ceil((vmx||100)/10)*10)):Math.ceil((Math.max(60,vmx)+10)/20)*20,Ys=v=>sBot-(Math.min(v,vtop)/vtop)*(sBot-sTop-(DUI?18:0)),gst=vtop<=50?10:20;
  for(let g=gst;g<=vtop;g+=gst){const y=Ys(g);q.push('<line x1="34" x2="'+W+'" y1="'+y+'" y2="'+y+'" class="rgrid"/>');T(4,y+4,String(g),"rgl","start")}
  for(let k=0;k<pieces.length;k++){const p=pieces[k];if(p.v==null)continue;const y=Ys(p.v),xa=X(p.a),xb=X(p.b),past=p.b<=cur;
   q.push('<rect x="'+xa+'" y="'+y+'" width="'+Math.max(0,xb-xa)+'" height="'+Math.max(0,yT-14-y)+'" class="rsa'+(p.lt?" ltv":"")+(past?" past":"")+'"/>');
@@ -2390,7 +2389,7 @@ $("#file").onchange=async e=>{
 try{const r=JSON.parse(store("rows")||"null"),d=JSON.parse(store("defit")||"[]");if(r&&r.length){rows=flamExt(r);defit=d}}catch(e){}
 $("#taL").value=store("ltv")||"";ltv=parseLtv($("#taL").value);
 $("#defit").textContent=defit.length?defit.join("\n\n———\n\n"):"Aucun avis chargé.";
-buildD();buildT();setTheme(store("theme") || (DUI===1?"jour":"soir"),true);lumSet(store("lum")||100);themeAuto();setInterval(themeAuto,60000);pinBadge();lumUI();chkCount();document.querySelectorAll("#thSw button").forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
+buildD();buildT();setTheme(["nuit","jour","soir"].includes(store("theme"))?store("theme"):(DUI===1?"jour":"soir"),true);lumSet(store("lum")||100);themeAuto();setInterval(themeAuto,60000);pinBadge();lumUI();chkCount();document.querySelectorAll("#thSw button").forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
 renderList();renderCond();renderGeo();renderKvb();renderLtvSug();initMap();zoneKm=2;setMid(midView==="list"?"list":"zone");setMode(["sim","man","gps"].includes(store("mode"))?store("mode"):"sim");
 if(rows.length&&!Object.keys(geo.lines).length)loadBuiltinGeo();
 profMsg(profInfo());upgradeProfile();if(rows.length&&Object.keys(geo.sec||{}).length)buildProfile();
