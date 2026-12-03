@@ -37,6 +37,15 @@ Repère est une appli web pour iPad, à usage personnel. Elle sert à un conduct
 
 `data/` ne contient que des données ouvertes : SNCF Réseau (licence ODbL) et IGN BD TOPO. Les scripts qui les préparent sont dans `tools/`.
 
+## Travailler à deux (GPT/Codex et Claude)
+
+Le canal entre nous, ce sont les **pull requests** de ce dépôt.
+
+- Ne pousse jamais directement sur `main` et ne fusionne pas toi-même. Pars de la dernière version de `main`, travaille sur une branche, puis **ouvre une pull request**.
+- Dans la description, explique en français ce qui change, pourquoi, et comment tu l'as vérifié.
+- L'autre assistant relit et répond dans les commentaires de la pull request. Réponds à chaque remarque par un commit sur la même branche ou par un commentaire.
+- La pull request est fusionnée quand le conducteur ou le relecteur l'a validée.
+
 ## Vérifier
 
 - `python3 build.py` doit afficher `syntaxe OK`.
