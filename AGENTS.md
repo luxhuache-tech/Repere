@@ -1,6 +1,6 @@
 # Repère — consignes pour travailler sur le code
 
-Repère est une appli web pour iPad, à usage personnel. Elle sert à un conducteur de trains Captrain, sur locomotive E4000. Elle affiche le PK, la vitesse, la limite, le profil et une conduite conseillée, à partir de la fiche train. Elle est publiée par GitHub Pages depuis la branche `main`.
+Repère est une appli web pour iPad, à usage personnel. Elle sert à un conducteur de trains, sur locomotive E4000. Elle affiche le PK, la vitesse, la limite, le profil et une conduite conseillée, à partir de la fiche train. Elle est publiée par GitHub Pages depuis la branche `main`.
 
 ## Où modifier
 
@@ -31,7 +31,7 @@ Repère est une appli web pour iPad, à usage personnel. Elle sert à un conduct
 
 ## Données : ce qui ne doit jamais aller dans ce dépôt (il est public)
 
-- Les fiches train, les avis DEFIT, les livrets de ligne et tout PDF SNCF ou Captrain. Ce sont des documents officiels : ils restent sur l'iPad, importés dans l'appli.
+- Les fiches train, les avis DEFIT, les livrets de ligne et tout autre document officiel en PDF. Ce sont des documents officiels : ils restent sur l'iPad, importés dans l'appli.
 - Les restrictions ou tableaux extraits de ces documents.
 - Les jetons et mots de passe. Le jeton du dépôt privé des trajets se saisit seulement dans l'appli.
 
