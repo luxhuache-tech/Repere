@@ -1989,7 +1989,12 @@ function ecoDraw(q,X,Ys,d0,d1,cur){const P=ECO.plan;if(!P)return;const st=P.D[1]
 const REC={trip:null,last:0,saved:0,up:0,sha:{}};
 function recKey(){return"trajet:"+REC.trip.id}
 function recTick(cur,spd,now){if(mode==="sim"||!gps||(now-gps.ts)/1000>3||!rows.length)return;if(now-REC.last<1000)return;REC.last=now;
- if(!REC.trip){const tr=($("#ficheT")||{}).textContent||"";const dt=new Date(now);REC.trip={id:dt.toISOString().slice(0,16).replace(/[:T]/g,"-")+"_"+tr.replace(/\W/g,""),train:tr,start:now,mt:+kvb.mt||null,mf:+kvb.mf||null,len:+kvb.len||null,loco:"E4000",p:[]}}
+ /* nouvelle fiche importée en cours de route : le trajet précédent est clos et envoyé, un nouveau commence */
+ const sig=rows.length+":"+rows[0].pk+":"+rows[rows.length-1].pk+":"+(rows[0].train||"");
+ if(REC.trip&&REC.trip.sig&&REC.trip.sig!==sig){recSave();recUpload(false);REC.trip=null}
+ if(!REC.trip){const tr=($("#ficheT")||{}).textContent||"";const dt=new Date(now);REC.trip={id:dt.toISOString().slice(0,16).replace(/[:T]/g,"-")+"_"+tr.replace(/\W/g,""),train:tr,sig,start:now,mt:+kvb.mt||null,mf:+kvb.mf||null,len:+kvb.len||null,loco:"E4000",p:[]}}
+ /* masse et longueur : la dernière saisie KVB fait foi (souvent saisie après le départ de l'enregistrement) */
+ if(+kvb.mt)REC.trip.mt=+kvb.mt;if(+kvb.mf)REC.trip.mf=+kvb.mf;if(+kvb.len)REC.trip.len=+kvb.len;
  const g=typeof gradAt==="function"?gradAt(cur):null,L=effLim(cur,ltvZones(),trainLen()).v,E=ECO.now;
  REC.trip.p.push([Math.round((now-REC.trip.start)/100)/10,Math.round(cur),Math.round(spd*10)/10,Math.round(gps.acc||0),L,g&&g.g!=null?Math.round(g.g*10)/10:null,E?E.p:0,E?E.v:null,delayMin==null?null:Math.round(delayMin*60)]);
  if(now-REC.saved>30000){REC.saved=now;recSave()}
