@@ -1,8 +1,8 @@
 /* ---------- distances le long de la fiche ---------- */
-let Dc=[0],JG=[],JX={};
+let Dc=[0],JG=[],JX={},JGX={};
 /* raccord entre deux tronçons de la fiche (bifurcation, rebroussement) : longueur réelle d'après le tracé,
    et partie de ligne parcourue dans le raccord (pour le profil). null si le tracé ne permet pas de le savoir. */
-function joinOf(i){const a=rows[i],b=rows[i+1];if(!a||!b||a.sec===b.sec||a.gap||typeof lineFor!=="function"||typeof GEO==="undefined")return null;
+function joinOf(i){const a=rows[i],b=rows[i+1];if(!a||!b||a.sec===b.sec||typeof lineFor!=="function"||typeof GEO==="undefined")return null;
  const ka=geo.sec&&geo.sec[a.sec],kb=geo.sec&&geo.sec[b.sec],La=ka&&lineFor(a.sec),Lb=kb&&lineFor(b.sec);if(!La||!Lb)return null;
  const pa=GEO.point(La,a.pk),pb=GEO.point(Lb,b.pk),g=pa&&pb?GEO.dist(pa,pb):null;
  /* même ligne (rebroussement en gare) : la distance est l'écart de PK */
@@ -13,8 +13,23 @@ function joinOf(i){const a=rows[i],b=rows[i+1];if(!a||!b||a.sec===b.sec||a.gap||
   const q=Math.round(c.pk*1000)/1000;if(t<=4000&&(!best||t<best.len))best={len:t,sec,side,from:side==="a"?pk0:q,to:side==="a"?q:pk0}};
  tryP(pb,La,a.pk,a.sec,"a");tryP(pa,Lb,b.pk,b.sec,"b");
  if(best)return best;return g!=null&&g<=300?{len:g}:null}
-function buildD(){JG=[];JX={};for(let i=0;i<rows.length-1;i++){let j=null;try{j=joinOf(i)}catch(e){}JG.push(j?j.len:null);if(j&&j.sec!=null)JX[j.sec+j.side]={...j,i}}
- Dc=[0];for(let i=0;i<rows.length-1;i++)Dc.push(Dc[i]+seg(i))}
+function buildD(){JG=[];JX={};JGX={};for(let i=0;i<rows.length-1;i++){let j=null;try{j=joinOf(i)}catch(e){}JG.push(j?j.len:null);if(j&&j.sec!=null)JX[j.sec+j.side]={...j,i}}
+ Dc=[0];for(let i=0;i<rows.length-1;i++)Dc.push(Dc[i]+seg(i));
+ /* raccord de longueur fixée par la fiche (Flamboin ↔ ITE CEMEX) : la voie suivie est la 001000 entre la gare et la bifurcation */
+ for(let i=0;i<rows.length-1;i++){const a=rows[i],b=rows[i+1];if(JG[i]!=null||!a.gap||a.sec===b.sec)continue;const L=a.gap/1000;
+  if(a.x831){const db=secDir(b.sec);JX[b.sec+"b"]={i,len:a.gap,sec:b.sec,side:"b",from:Math.round((b.pk-db*L)*1000)/1000,to:b.pk}}
+  else{const da=secDir(a.sec);JX[a.sec+"a"]={i,len:a.gap,sec:a.sec,side:"a",from:a.pk,to:Math.round((a.pk+da*L)*1000)/1000}}}
+ /* pour le GPS seulement : la voie réellement suivie dans un raccord peut longer l'autre ligne (saut de mouton…).
+    Une position sur la ligne d'arrivée juste avant son premier PK, ou sur la ligne de départ juste après son dernier PK,
+    est placée dans le raccord au lieu d'être bloquée au bout du tronçon. */
+ for(let i=0;i<rows.length-1;i++){const a=rows[i],b=rows[i+1];if(a.sec===b.sec||(JG[i]==null&&!a.gap)||!geo.sec||geo.sec[a.sec]===geo.sec[b.sec])continue;
+  const L=Math.min(seg(i),3000)/1000,da=secDir(a.sec),db=secDir(b.sec);
+  JGX[a.sec+"A"]={i,from:a.pk,to:a.pk+da*L};JGX[b.sec+"B"]={i,from:b.pk-db*L,to:b.pk}}}
+/* PK -> distance pour une position GPS : comme pkToD, plus les abords des raccords */
+function gpsD(sec,pk){const d=pkToD(sec,pk);if(d!=null)return d;const A=JGX[sec+"A"],B=JGX[sec+"B"];
+ if(A&&(pk-A.from)*(pk-A.to)<=0)return Math.min(Dc[A.i]+Math.abs(pk-A.from)*1000,Dc[A.i+1]-30);
+ if(B&&(pk-B.from)*(pk-B.to)<=0)return Math.max(Dc[B.i+1]-Math.abs(B.to-pk)*1000,Dc[B.i]+30);return null}
+function gpsRange(sec){const r=profRange(sec);if(!r)return null;let[a,b]=r;for(const s of["A","B"]){const x=JGX[sec+s];if(x){a=Math.min(a,x.from,x.to);b=Math.max(b,x.from,x.to)}}return[a,b]}
 /* étendue de PK d'un tronçon, raccords compris (profil) */
 function profRange(sec){const R=secRange(sec);if(!R)return null;let a=R[0],b=R[1];for(const s of["a","b"]){const x=JX[sec+s];if(x){a=Math.min(a,x.from,x.to);b=Math.max(b,x.from,x.to)}}return[a,b]}
 /* PK -> distance le long de la fiche, dans un tronçon donné (null si hors du tronçon) */

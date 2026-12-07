@@ -741,7 +741,7 @@ function renderList(){
  const n=new Set(rows.map(r=>r.sec)).size;
  $("#rep").innerHTML=rows.length?"<b>"+rows.length+" points lus, "+n+" tronçon(s).</b> Compare avec ton PDF avant de partir : la fiche officielle reste la référence.":"Aucune fiche chargée.";
 }
-const seg=i=>{const a=rows[i],b=rows[i+1];if(!b)return 1000;if(a.gap&&a.sec!==b.sec)return a.gap;if(a.sec!==b.sec&&JG[i]!=null)return Math.max(30,Math.round(JG[i]));const d=Math.abs(b.pk-a.pk);return a.sec===b.sec&&d<=80?Math.max(100,d*1000):1000};
+const seg=i=>{const a=rows[i],b=rows[i+1];if(!b)return 1000;if(a.sec!==b.sec&&JG[i]!=null)return Math.max(30,Math.round(JG[i]));if(a.gap&&a.sec!==b.sec)return a.gap;const d=Math.abs(b.pk-a.pk);return a.sec===b.sec&&d<=80?Math.max(100,d*1000):1000};
 function masked(why,spd,i,f){ANIM.ok=false;ANIM.d=null;if(typeof ecoTick==="function")ecoTick(0,0,Date.now(),false);LASTCUR=null;if(typeof sirRender==="function")sirRender(Date.now());
  $("#pk").textContent="—";$("#lim").textContent="—";$("#spd").textContent=spd==null?"—":Math.round(spd);
  $("#tSpd").classList.remove("over");$("#tLim").classList.remove("over","ltv");$("#gBar").style.width="0px";$("#gBar").className="";
@@ -753,6 +753,8 @@ function masked(why,spd,i,f){ANIM.ok=false;ANIM.d=null;if(typeof ecoTick==="func
 /* ---------- défilement automatique sans GPS ---------- */
 const DR={on:false,show:false,d:0,v:0,t:0,d0:0,good:null,okSince:null,why:""};
 function drStep(now){const dt=Math.max(0,(now-DR.t)/1000);DR.t=now;
+ /* GPS reçu mais hors du tracé connu : on avance à la vitesse GPS réelle, pas à la dernière vitesse recalée */
+ if(mode==="gps"&&gps&&(now-gps.ts)/1000<=5&&gps.v!=null&&gps.v>=0)DR.v=gps.v/3.6;
  const L=effLim(DR.d,ltvZones(),trainLen()).v;if(L!=null)DR.v=Math.min(DR.v,L/3.6);
  let d=DR.d+DR.v*dt;
  /* arrêt au prochain arrêt prévu ; 20 km au plus sans GPS */
@@ -786,7 +788,9 @@ function frame(now){
  /* dans un raccord entre deux tronçons : PK sur la ligne parcourue (prolongement de l'une ou l'autre) */
  if(b&&b.sec!==r.sec){const xa=JX[r.sec+"a"],xb=JX[b.sec+"b"],m=f*seg(i);
   if(xa&&xa.i===i)pk=xa.from+Math.sign(xa.to-xa.from)*Math.min(m,Math.abs(xa.to-xa.from)*1000)/1000;
-  else if(xb&&xb.i===i){pk=xb.to-Math.sign(xb.to-xb.from)*Math.min(seg(i)-m,Math.abs(xb.to-xb.from)*1000)/1000;pkSec=b.sec}}
+  else if(xb&&xb.i===i){pk=xb.to-Math.sign(xb.to-xb.from)*Math.min(seg(i)-m,Math.abs(xb.to-xb.from)*1000)/1000;pkSec=b.sec}
+  /* recalé par le GPS dans le raccord : le PK de la ligne réellement suivie */
+  if(mode==="gps"&&!DR.show&&trk.res&&trk.res.ok&&(trk.res.sec===r.sec||trk.res.sec===b.sec)){pk=trk.res.pk;pkSec=trk.res.sec}}
  let T=null,simPt=null;
  if(mode==="sim"){const line=lineFor(pkSec);simPt=line?GEO.point(line,pk):null;
   if($("#simG").checked){

@@ -9,6 +9,7 @@ function pkToS(sec,pk){const R=secRows(sec);if(!R.length)return null;
  const xa=JX[sec+"a"],xb=JX[sec+"b"];
  if(xa&&(pk-xa.from)*(pk-xa.to)<=0)return xa.i+Math.min(.999,Math.abs(pk-xa.from)*1000/seg(xa.i));
  if(xb&&(pk-xb.from)*(pk-xb.to)<=0)return xb.i+Math.max(0,Math.min(.999,1-Math.abs(xb.to-pk)*1000/seg(xb.i)));
+ const gd=gpsD(sec,pk);if(gd!=null){const[gi,gf]=dToIF(gd);return gi+gf}
  const d0=Math.abs(pk-R[0][0].pk),d1=Math.abs(pk-R[R.length-1][0].pk);return d0<d1?R[0][1]:R[R.length-1][1]}
 function secRange(sec){const R=secRows(sec).map(x=>x[0].pk);return R.length?[Math.min(...R),Math.max(...R)]:null}
 function trkReset(){trk={last:null,chain:null,n:0,res:null}}
@@ -18,8 +19,8 @@ function geoFix(lon,lat,acc,ts,vKmh){
  if(!secs.length)return{ok:false,why:"Aucune géométrie chargée pour cette fiche (onglet Géométrie)."};
  if(!(acc<=50))return{ok:false,why:"Précision GPS insuffisante (±"+Math.round(acc)+" m)."};
  const thr=Math.max(30,1.5*acc)+15,C=[];
- const rgOf=sec=>profRange(sec)||secRange(sec);
- for(const sec of secs){const rg=rgOf(sec);for(const c of GEO.locate(lineFor(sec),lon,lat))if(c.d<=thr&&rg&&c.pk>=rg[0]-1&&c.pk<=rg[1]+1){const fd=pkToD(sec,Math.max(rg[0],Math.min(rg[1],c.pk)));C.push({sec,pk:c.pk,d:c.d,fd})}}
+ const rgOf=sec=>gpsRange(sec)||secRange(sec);
+ for(const sec of secs){const rg=rgOf(sec);for(const c of GEO.locate(lineFor(sec),lon,lat))if(c.d<=thr&&rg&&c.pk>=rg[0]-1&&c.pk<=rg[1]+1){const fd=gpsD(sec,Math.max(rg[0],Math.min(rg[1],c.pk)));C.push({sec,pk:c.pk,d:c.d,fd})}}
  if(!C.length)return{ok:false,why:"Position hors des lignes de la fiche (plus de "+Math.round(thr)+" m)."};
  const tolOf=(ref)=>{const dt=Math.max(0,(ts-ref.ts)/1000);return(Math.max(vKmh||0,60)/3.6*1.5*dt+150+2*acc)/1000};
  /* pas de retour en arrière dans la fiche (rebroussement sur la même ligne : mêmes PK à l'aller et au retour) */
