@@ -6,7 +6,8 @@
 /* recalé sur les trajets enregistrés (déc. 2026) : effort de démarrage ~260 kN, puissance à la jante ~1,75 MW (même valeur train léger et lourd), freinage de service ~0,18 m/s², résistance plus faible */
 const ECO={loco:{F0:260e3,P:1750e3,vmax:100},b:.18,dx:50,plan:null,t:0,on:true};
 /* résistance à l'avancement (daN/t) d'un train fret chargé, V en km/h */
-const ecoRes=V=>.6+V*V/8000;
+/* résistance à l'avancement (daN/t) : relevée le 8/12, le conducteur perdait plus de vitesse sur l'erre que prévu */
+const ecoRes=V=>.8+V*V/6000;
 /* puissance à la jante selon la vitesse (km/h) : mesurée au cran max, ~1,75 MW jusqu'à 75 km/h puis elle s'essouffle (~1,3 MW à 85, ~0,95 MW à 95) */
 const ecoPow=V=>ECO.loco.P*(V<=75?1:Math.max(.4,1-.5*(V-75)/22));
 function ecoMass(){const m=parseFloat(String(kvb.mt||"").replace(",","."));return isFinite(m)&&m>50?m:null}
@@ -18,7 +19,7 @@ function ecoRun(G,Vc){const{D,lim,vb,gr,M}=G,n=D.length,ph=new Uint8Array(n),v=n
  /* courbe d'erre : vitesse à partir de laquelle, en coupant, on rejoint juste la courbe de freinage */
  const tg=new Float32Array(n),vc=new Float32Array(n);for(let i=0;i<n;i++)tg[i]=Math.min(lim[i],Vc/3.6);
  /* l'erre s'arrête à 85 % de la croisière : en dessous on freine ; sinon, en palier, on couperait 15 km avant l'arrêt */
- const Ve=.85*Vc/3.6;let is=n-1;while(is>0&&vb[is]<Ve)is--;for(let i=is;i<n;i++)vc[i]=vb[i];
+ const Ve=.9*Vc/3.6;let is=n-1;while(is>0&&vb[is]<Ve)is--;for(let i=is;i<n;i++)vc[i]=vb[i];
  for(let i=is-1;i>=0;i--){const V=vc[i+1]*3.6,dr=.01*(ecoRes(V)+gr[i])/1.06;vc[i]=Math.min(lim[i],Math.sqrt(Math.max(0,vc[i+1]*vc[i+1]+2*dx*dr)))}
  let x=G.v0,t=0;v[0]=x;
  for(let i=0;i<n-1;i++){const V=x*3.6,dr=.01*(ecoRes(V)+gr[i])/1.06;let y,p;
