@@ -1916,7 +1916,9 @@ const ECO={loco:{F0:260e3,P:1750e3,vmax:100},b:.18,dx:50,plan:null,t:0,on:true};
 /* résistance à l'avancement (daN/t) : relevée le 8/12, le conducteur perdait plus de vitesse sur l'erre que prévu */
 const ecoRes=V=>.8+V*V/6000;
 /* puissance à la jante selon la vitesse (km/h) : mesurée au cran max, ~1,75 MW jusqu'à 75 km/h puis elle s'essouffle (~1,3 MW à 85, ~0,95 MW à 95) */
-const ecoPow=V=>ECO.loco.P*(V<=75?1:Math.max(.4,1-.5*(V-75)/22));
+/* puissance réellement utilisée, mesurée sur les trajets (déc. 2026) : ~1,85 MW avec un train léger (≤ 700 t),
+   ~3,3 MW avec un train lourd (≥ 2000 t) ; baisse modérée au-dessus de 85 km/h */
+const ecoPow=V=>{const m=ecoMass()||1000,P=1850e3+Math.max(0,Math.min(1,(m-700)/1300))*1450e3;return P*(V<=85?1:Math.max(.7,1-.15*(V-85)/10))};
 function ecoMass(){const m=parseFloat(String(kvb.mt||"").replace(",","."));return isFinite(m)&&m>50?m:null}
 /* tableau des pentes (‰, positif = rampe dans le sens de marche) aux points de la grille */
 function ecoGrad(D){const P=profPts().filter(p=>p.g!=null).sort((a,b)=>a.d-b.d);const g=new Float32Array(D.length);let k=0;
