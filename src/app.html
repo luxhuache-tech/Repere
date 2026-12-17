@@ -394,6 +394,18 @@ body.d1 .rdot.stop {stroke:var(--card);stroke-width:1.5}
   body.d1 .snh {gap:4px}
   body.d1 .inst .cell {padding-inline:6px}
 }
+
+/* Page collecte (collecte.html) : téléphone qui enregistre seulement, écran noir économe */
+body.col>*:not(#col):not(.ov):not(.panel):not(#toast){display:none!important}
+#col{display:none}
+body.col #col{display:flex;flex-direction:column;gap:18px;position:fixed;inset:0;background:#000;color:#cfd6d2;padding:max(20px,env(safe-area-inset-top)) 20px 20px;font:16px/1.35 system-ui,-apple-system,sans-serif;overflow:auto;z-index:5}
+#col h1{font-size:15px;font-weight:600;color:#7d8a84;margin:0}
+#col .big{font-size:44px;font-weight:700;color:#e8efe9;font-variant-numeric:tabular-nums}
+#col .row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #1c2320;padding:8px 0}
+#col .row b{color:#e8efe9;font-weight:600;text-align:right}
+#col .ok{color:#3fbf6a}#col .ko{color:#e0574f}
+#col .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
+#col button{min-height:52px;border-radius:12px;border:1px solid #2a332f;background:#111614;color:#e8efe9;font:600 16px system-ui,sans-serif}
 </style>
 </head>
 <body>
@@ -413,7 +425,25 @@ body.d1 .rdot.stop {stroke:var(--card);stroke-width:1.5}
 
 <div class="shell">
 <div class="drv">
- <header class="top">
+ <div id="col" aria-live="polite">
+ <h1>Repère · collecte des trajets</h1>
+ <div><div class="big" id="colV">— km/h</div><div id="colEtat">En attente</div></div>
+ <div>
+  <div class="row"><span>Fiche</span><b id="colTrain">aucune</b></div>
+  <div class="row"><span>Masse KVB</span><b id="colKvb">à saisir</b></div>
+  <div class="row"><span>GPS</span><b id="colGps">—</b></div>
+  <div class="row"><span>PK</span><b id="colPk">—</b></div>
+  <div class="row"><span>Enregistré</span><b id="colPts">0 min</b></div>
+  <div class="row"><span>Envoi GitHub</span><b id="colUp">non réglé</b></div>
+ </div>
+ <div class="btns">
+  <button id="colFiche">Importer la fiche</button>
+  <button id="colK">Saisir le KVB</button>
+  <button id="colSend">Envoyer maintenant</button>
+  <button id="colSet">Réglages d'envoi</button>
+ </div>
+</div>
+<header class="top">
   <button class="ic menu" id="openMenu" aria-label="Menu" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button>
   <div class="inst">
    <div class="cell"><span class="lab">Train</span><span class="tv" id="ficheT">—</span></div>
@@ -1028,6 +1058,23 @@ function animLoop(now){requestAnimationFrame(animLoop);if(document.hidden||!ANIM
  const t=Date.now();if(ANIM.v>.3||Math.abs((ANIM.td??0)-(ANIM.d??0))>1||Math.abs(dz)>.005)drawSmooth(t);else ANIM.last=t}
 requestAnimationFrame(animLoop);
 setInterval(tick,500);tick();
+
+/* ---------- page collecte ---------- */
+const COLLECTE=/collecte\.html/.test(location.pathname)||/[?&]collecte/.test(location.search);
+if(COLLECTE){document.body.appendChild($("#col"));document.body.classList.add("col");setMode("gps");
+ $("#colFiche").onclick=()=>$("#file").click();
+ $("#colK").onclick=()=>{for(const[k,q]of[["mt","Masse totale (t)"],["mf","Masse freinée (t)"],["len","Longueur (m)"]]){const v=prompt(q+" :",kvb[k]||"");if(v==null)return;kvb[k]=v.trim().replace(",",".");const el=$({mt:"#kMt",mf:"#kMf",len:"#kLen"}[k]);if(el)el.value=kvb[k]}
+  store("kvb",JSON.stringify(kvb));if(typeof renderKvb==="function")renderKvb();ECO.plan=null;colRender()};$("#colSend").onclick=()=>recUpload(true);$("#colSet").onclick=()=>recMenu();
+ const colRender=()=>{const now=Date.now(),fresh=gps&&(now-gps.ts)/1000<=5,ok=fresh&&trk.res&&trk.res.ok;
+  $("#colTrain").textContent=rows.length?(($("#ficheT")||{}).textContent||"chargée"):"aucune";
+  $("#colKvb").textContent=+kvb.mt?kvb.mt+" t":"à saisir";$("#colKvb").className=+kvb.mt?"":"ko";
+  $("#colGps").textContent=!gps?"pas encore de signal":fresh?"OK, ±"+Math.round(gps.acc||0)+" m":"perdu";$("#colGps").className=fresh?"ok":"ko";
+  $("#colV").textContent=fresh&&gps.v!=null?Math.round(gps.v)+" km/h":"— km/h";
+  $("#colPk").textContent=ok?(($("#pk")||{}).textContent||"—"):"—";
+  const n=REC.trip?REC.trip.p.length:0;$("#colPts").textContent=Math.floor(n/60)+" min";
+  const reg=store("recRepo")&&store("recTok");$("#colUp").textContent=!reg?"non réglé":REC.up?"dernier envoi "+new Date(REC.up).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):"réglé";$("#colUp").className=reg?"":"ko";
+  $("#colEtat").textContent=!rows.length?"Importe la fiche du jour":!+kvb.mt?"Saisis la masse KVB":!fresh?"En attente du GPS":ok?"Enregistrement en cours":"GPS reçu, hors de la fiche";};
+ colRender();setInterval(colRender,1000)}
 </script>
 </body>
 </html>

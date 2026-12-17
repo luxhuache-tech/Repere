@@ -11,7 +11,7 @@ import os, re, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, "src")
-PAGES = ["test.html", "test1.html", "test2.html", "design1.html", "design2.html", "design3.html"]
+PAGES = ["test.html", "test1.html", "test2.html", "design1.html", "design2.html", "design3.html", "collecte.html"]
 
 
 def rd(name):
