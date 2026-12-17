@@ -9,6 +9,7 @@ function recTick(cur,spd,now){if(mode==="sim"||!gps||(now-gps.ts)/1000>3||!rows.
  if(REC.trip&&REC.trip.sig&&REC.trip.sig!==sig){recSave();recUpload(false);REC.trip=null}
  if(!REC.trip){const tr=($("#ficheT")||{}).textContent||"";const dt=new Date(now);REC.trip={id:dt.toISOString().slice(0,16).replace(/[:T]/g,"-")+"_"+tr.replace(/\W/g,""),train:tr,sig,start:now,mt:+kvb.mt||null,mf:+kvb.mf||null,len:+kvb.len||null,loco:"E4000",p:[]}}
  /* masse et longueur : la dernière saisie KVB fait foi (souvent saisie après le départ de l'enregistrement) */
+ REC.trip.locoNum=store("locoNum")||null;
  if(+kvb.mt)REC.trip.mt=+kvb.mt;if(+kvb.mf)REC.trip.mf=+kvb.mf;if(+kvb.len)REC.trip.len=+kvb.len;
  const g=typeof gradAt==="function"?gradAt(cur):null,L=effLim(cur,ltvZones(),trainLen()).v,E=ECO.now;
  REC.trip.p.push([Math.round((now-REC.trip.start)/100)/10,Math.round(cur),Math.round(spd*10)/10,Math.round(gps.acc||0),L,g&&g.g!=null?Math.round(g.g*10)/10:null,E?E.p:0,E?E.v:null,delayMin==null?null:Math.round(delayMin*60)]);
