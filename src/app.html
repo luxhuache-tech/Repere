@@ -708,13 +708,13 @@ async function readPdf(buf){
 }
 
 /* découpage en tronçons : un tronçon = un repérage kilométrique continu.
-   Nouveau tronçon si le sens du kilométrage s'inverse, ou si le saut de PK est impossible vu les horaires (plus de 300 km/h). */
+   Nouveau tronçon si le sens du kilométrage s'inverse, ou si le saut de PK est impossible vu les horaires (vitesse moyenne supérieure à 1,6 fois la limite, au plus 300 km/h). */
 function splitSec(out){const tm=r=>{const m=/(\d{1,2}):(\d{2})(\+?)/.exec(r.time||"");return m?+m[1]*60+ +m[2]+(m[3]?.5:0):null};
  let sec=1,dir=0,lt=null;
  out.forEach((r,i)=>{const t=tm(r);
   if(i){const p=out[i-1],d=r.pk-p.pk;let brk=false;
    if(dir&&Math.abs(d)>0.3&&Math.sign(d)===-dir)brk=true;
-   if(!brk&&t!=null&&lt){let dm=t-lt.t;if(dm<0)dm+=1440;if(Math.abs(r.pk-lt.pk)/((dm+1)/60)>300)brk=true}
+   if(!brk&&t!=null&&lt){let dm=t-lt.t;if(dm<0)dm+=1440;const vl=Math.max(100,+r.v||0,+p.v||0);if(Math.abs(r.pk-lt.pk)/((dm+1)/60)>Math.min(300,1.6*vl))brk=true}
    if(!brk&&t==null&&Math.abs(d)>15)brk=true;
    if(brk){const L0=lt;sec++;dir=0;lt=null;
     /* points sans horaire juste avant la coupure : on les rattache au nouveau tronçon s'ils en sont plus proches */

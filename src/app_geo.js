@@ -82,9 +82,24 @@ function geoBuild(){
   const c=cand.find(c=>c.key===pick);
   for(const x of (c?c.m:[]))rep.items.push({n:x.row.sub&&x.row.ctx?x.row.ctx:x.row.name,pf:x.row.pk,pb:x.g.pk,pg:GEO.loo(L,x.g.n)});
  }
+ const SL=[...new Set(rows.map(r=>r.sec))];
+ /* gare reconnue par son nom mais PK sans rapport (raccordement qui porte le nom de la gare voisine) : choix rejeté */
+ for(const sec of SL){const rep=geo.rep[sec];if(!geo.sec[sec]||geoOv[sec]!==undefined||!rep||!rep.items.length)continue;
+  if(rep.items.every(x=>Math.abs(x.pf-x.pb)>2)){delete geo.sec[sec];rep.key="";rep.rejected=true}}
+ /* tronçon sans ligne : on cherche la ligne dont le tracé, à ces PK, raccorde les tronçons voisins (raccordements) */
+ if(geoRaw)SL.forEach((sec,k)=>{if(geo.sec[sec]||geoOv[sec]!==undefined)return;const R=secRows(sec);if(!R.length)return;
+  const end=(nb,last)=>{const key=nb&&geo.sec[nb],L=key&&geo.lines[key];if(!L)return null;const Q=secRows(nb);if(!Q.length)return null;return GEO.point(L,(last?Q[Q.length-1]:Q[0])[0].pk)};
+  const A=end(SL[k-1],true),B=end(SL[k+1],false);if(!A&&!B)return;
+  const lo=Math.min(...R.map(x=>x[0].pk)),hi=Math.max(...R.map(x=>x[0].pk)),f=R[0][0].pk,l=R[R.length-1][0].pk;
+  const near=(parts,P)=>P&&parts.some(pt=>pt.some(([x,y])=>GEO.dist([x,y],P)<3000));
+  const keys=new Set();for(const e of geoRaw.lignes)if(near(e.parts,A)||near(e.parts,B))keys.add(e.cl+"/"+e.rg);
+  let best=null;
+  for(const key of keys){const[cl,rg]=key.split("/");let L=geo.lines[key];if(!L){L=GEO.build(geoRaw.lignes,geoRaw.gares,cl,+rg);if(!L.pieces.length)continue}
+   const p0=GEO.point(L,f),p1=GEO.point(L,l);if(!p0||!p1)continue;const da=A?GEO.dist(p0,A):0,db=B?GEO.dist(p1,B):0;
+   if(da>2500||db>2500)continue;const sc=da+db;if(!best||sc<best.sc)best={key,L,sc}}
+  if(best){geo.lines[best.key]=geo.lines[best.key]||best.L;geo.sec[sec]=best.key;geo.rep[sec]={...(geo.rep[sec]||{}),key:best.key,lib:best.L.lib,items:[],byGeo:true}}});
  /* tronçon sans gare reconnue (rebroussement, courte navette en gare) : même ligne qu'un tronçon voisin
     si ses PK tombent dans l'étendue de cette ligne */
- const SL=[...new Set(rows.map(r=>r.sec))];
  SL.forEach((sec,k)=>{if(geo.sec[sec]||geoOv[sec]!==undefined)return;const R=secRange(sec);if(!R)return;
   for(const nb of [SL[k-1],SL[k+1]]){const key=nb&&geo.sec[nb],L=key&&geo.lines[key];if(!L)continue;
    const pks=L.pieces.flatMap(p=>p.anch.map(a=>a.pk));if(!pks.length)continue;
