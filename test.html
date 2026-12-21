@@ -788,12 +788,29 @@ async function geoFiles(files){
  for(const f of files){try{const p=GEO.parse(await f.text());geoRaw.gares.push(...p.gares);geoRaw.lignes.push(...p.lignes);msg.push(f.name+" : "+p.gares.length+" gares, "+p.lignes.length+" tracés")}catch(x){msg.push(f.name+" : illisible ("+x.message+")")}}
  box.textContent=msg.join(" · ");geoBuild();
 }
+/* un kilométrage qui se suit mais change de ligne (Gudmont 276 → St-Eulien 227 sur la 020000, puis Blesme 217 → Châlons
+   sur la 070000) : la fiche n'y met pas de coupure ; les gares reconnues sur deux lignes, à des PK disjoints, la donnent */
+function splitByLines(M){
+ for(const sec of [...new Set(rows.map(r=>r.sec))]){const c=(M[sec]||[]).filter(x=>x.m.length>=2);if(c.length<2)continue;
+  /* une gare commune aux deux lignes (Blesme) ne compte pour aucune des deux */
+  const cnt=new Map();for(const x of c.slice(0,4))for(const y of x.m)cnt.set(y.row,(cnt.get(y.row)||0)+1);
+  const g=c.slice(0,4).map(x=>{const own=x.m.filter(y=>cnt.get(y.row)===1);if(own.length<2)return null;const pk=own.map(y=>y.row.pk),ix=own.map(y=>rows.indexOf(y.row));
+   return{lo:Math.min(...pk),hi:Math.max(...pk),i0:Math.min(...ix),i1:Math.max(...ix),all:new Set(x.m.map(y=>y.row))}}).filter(Boolean);if(g.length<2)continue;
+  let A=g[0],B=g.slice(1).find(b=>b.hi<A.lo-.5||b.lo>A.hi+.5);if(!B)continue;
+  if(B.i0<A.i0)[A,B]=[B,A];if(A.i1>=B.i0)continue;
+  const down=A.lo>B.hi,mid=down?(A.lo+B.hi)/2:(A.hi+B.lo)/2;let cut=-1;
+  for(let i=A.i1+1;i<=B.i0;i++){if(rows[i].sec!==sec)break;if(B.all.has(rows[i])||(down?rows[i].pk<mid:rows[i].pk>mid)){cut=i;break}}
+  if(cut<0)continue;for(let i=cut;i<rows.length;i++)rows[i].sec+=1;return true}
+ return false}
 function geoBuild(){
  if(!rows.length){if(geoRaw)$("#geoMsg").textContent+=" · Importe d’abord la fiche.";return}
  /* sans fichiers importés dans cette session : on réutilise les lignes déjà en mémoire */
  const old=geo.lines;let gares=geoRaw?geoRaw.gares:[];
  if(!geoRaw)for(const k in old)for(const p of old[k].pieces)for(const a of p.anch)gares.push({n:a.n,k:GEO.norm(a.n),cl:old[k].cl,rg:old[k].rg,pk:a.pk});
- const M=GEO.match(rows,gares);if(!geoRaw)for(const s in M)M[s]=M[s].filter(c=>old[c.key]);
+ let M=GEO.match(rows,gares),cut=0;
+ while(geoRaw&&cut<6&&splitByLines(M)){cut++;M=GEO.match(rows,gares)}
+ if(cut){store("rows",JSON.stringify(rows));try{buildD();buildT();renderList()}catch(e){}}
+ if(!geoRaw)for(const s in M)M[s]=M[s].filter(c=>old[c.key]);
  geo={lines:geoRaw?{}:old,sec:{},rep:{}};
  for(const sec of [...new Set(rows.map(r=>r.sec))]){const cand=M[sec]||[];const pick=geoOv[sec]!==undefined?geoOv[sec]:(cand[0]?cand[0].key:"");
   const rep={cand:cand.map(c=>({key:c.key,n:c.m.length})),key:pick,items:[]};geo.rep[sec]=rep;if(!pick)continue;
@@ -873,7 +890,7 @@ function joinOf(i){const a=rows[i],b=rows[i+1];if(!a||!b||a.sec===b.sec||typeof 
  /* lignes différentes : on prolonge l'une des deux jusqu'au point où elle rejoint l'autre */
  let best=null;
  const tryP=(p,L,pk0,sec,side)=>{if(!p)return;const c=GEO.locate(L,p[0],p[1])[0];if(!c||c.d>250)return;const t=Math.abs(c.pk-pk0)*1000+c.d;
-  const q=Math.round(c.pk*1000)/1000;if(t<=4000&&(!best||t<best.len))best={len:t,sec,side,from:side==="a"?pk0:q,to:side==="a"?q:pk0}};
+  const q=Math.round(c.pk*1000)/1000;if((t<=4000||(c.d<=100&&t<=15000))&&(!best||t<best.len))best={len:t,sec,side,from:side==="a"?pk0:q,to:side==="a"?q:pk0}};
  tryP(pb,La,a.pk,a.sec,"a");tryP(pa,Lb,b.pk,b.sec,"b");
  if(best)return best;return g!=null&&g<=300?{len:g}:null}
 function buildD(){JG=[];JX={};JGX={};for(let i=0;i<rows.length-1;i++){let j=null;try{j=joinOf(i)}catch(e){}JG.push(j?j.len:null);if(j&&j.sec!=null)JX[j.sec+j.side]={...j,i}}

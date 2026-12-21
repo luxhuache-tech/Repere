@@ -10,7 +10,7 @@ function joinOf(i){const a=rows[i],b=rows[i+1];if(!a||!b||a.sec===b.sec||typeof 
  /* lignes différentes : on prolonge l'une des deux jusqu'au point où elle rejoint l'autre */
  let best=null;
  const tryP=(p,L,pk0,sec,side)=>{if(!p)return;const c=GEO.locate(L,p[0],p[1])[0];if(!c||c.d>250)return;const t=Math.abs(c.pk-pk0)*1000+c.d;
-  const q=Math.round(c.pk*1000)/1000;if(t<=4000&&(!best||t<best.len))best={len:t,sec,side,from:side==="a"?pk0:q,to:side==="a"?q:pk0}};
+  const q=Math.round(c.pk*1000)/1000;if((t<=4000||(c.d<=100&&t<=15000))&&(!best||t<best.len))best={len:t,sec,side,from:side==="a"?pk0:q,to:side==="a"?q:pk0}};
  tryP(pb,La,a.pk,a.sec,"a");tryP(pa,Lb,b.pk,b.sec,"b");
  if(best)return best;return g!=null&&g<=300?{len:g}:null}
 function buildD(){JG=[];JX={};JGX={};for(let i=0;i<rows.length-1;i++){let j=null;try{j=joinOf(i)}catch(e){}JG.push(j?j.len:null);if(j&&j.sec!=null)JX[j.sec+j.side]={...j,i}}
