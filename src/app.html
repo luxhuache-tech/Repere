@@ -1024,7 +1024,7 @@ $("#taL").value=store("ltv")||"";ltv=parseLtv($("#taL").value);
 $("#defit").textContent=defit.length?defit.join("\n\n———\n\n"):"Aucun avis chargé.";
 buildD();buildT();setTheme(["nuit","jour","soir"].includes(store("theme"))?store("theme"):(DUI===1?"jour":"soir"),true);lumSet(store("lum")||100);themeAuto();setInterval(themeAuto,60000);pinBadge();lumUI();chkCount();document.querySelectorAll("#thSw button").forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
 renderList();renderCond();renderGeo();renderKvb();renderLtvSug();initMap();zoneKm=2;setMid(midView==="list"?"list":"zone");setMode(["sim","man","gps"].includes(store("mode"))?store("mode"):"sim");
-if(rows.length&&!Object.keys(geo.lines).length)loadBuiltinGeo();
+if(rows.length&&(!Object.keys(geo.lines).length||!Object.keys(geo.sec).length))loadBuiltinGeo();
 profMsg(profInfo());upgradeProfile();if(rows.length&&Object.keys(geo.sec||{}).length)buildProfile();
 setSideTab(sideTab);setSide(store("side")==="1");livInit();document.body.classList.add("ui-"+NEXTUI);if(DUI)document.body.classList.add("dsir","d"+DUI);
 studyInit();

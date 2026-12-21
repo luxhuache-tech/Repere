@@ -16,7 +16,10 @@ function trkReset(){trk={last:null,chain:null,n:0,res:null}}
 /* une position GPS -> {ok, pk, sec, d, why} ; ne donne un PK que si tout est cohérent */
 function geoFix(lon,lat,acc,ts,vKmh){
  const secs=[...new Set(rows.map(r=>r.sec))].filter(s=>lineFor(s));
- if(!secs.length)return{ok:false,why:"Aucune géométrie chargée pour cette fiche (onglet Géométrie)."};
+ if(!secs.length){
+  /* données SNCF Réseau pas encore chargées (réseau faible au moment de l'import) : on réessaie toutes les 15 s */
+  if(!geoRaw&&typeof loadBuiltinGeo==="function"&&rows.length&&(!geoFix.retry||ts-geoFix.retry>15000)){geoFix.retry=ts;loadBuiltinGeo()}
+  return{ok:false,why:geoRaw?"Aucune ligne reconnue pour cette fiche (onglet Géométrie).":"Chargement des lignes SNCF Réseau… (réseau nécessaire une fois)"}}
  if(!(acc<=50))return{ok:false,why:"Précision GPS insuffisante (±"+Math.round(acc)+" m)."};
  const thr=Math.max(30,1.5*acc)+15,C=[];
  const rgOf=sec=>gpsRange(sec)||secRange(sec);
