@@ -740,7 +740,7 @@ function flamExt(r){if(!r||!r.length)return r;
  if(isT){const sc=Math.max(...out.map(x=>x.sec||0))+1,L=out.length-1;out[L]={...out[L],gap:600};const P=pts().map(x=>({...x,sec:sc})),h=hh(r[t],false);if(h!=null)P[P.length-1].time=fmt(h+FLAM_MIN);out=out.concat(P)}
  return out}
 
-function setData(r,d){r=flamExt(r);rows=r;cSup=new Set();for(const k in cWatch)delete cWatch[k];store("cSup",null);defit=d;s=0;lastRow=-1;sim.run=false;sim.clock=null;playIcon();buildD();buildT();renderList();$("#defit").textContent=d.length?d.join("\n\n———\n\n"):"Aucun avis chargé.";store("rows",JSON.stringify(r));store("defit",JSON.stringify(d));renderCond();geoBuild();renderGeo();drawGeo();renderLtvSug();if(r.length&&!geoRaw)loadBuiltinGeo()}
+function setData(r,d){QUAI=null;r=flamExt(r);rows=r;cSup=new Set();for(const k in cWatch)delete cWatch[k];store("cSup",null);defit=d;s=0;lastRow=-1;sim.run=false;sim.clock=null;playIcon();buildD();buildT();renderList();$("#defit").textContent=d.length?d.join("\n\n———\n\n"):"Aucun avis chargé.";store("rows",JSON.stringify(r));store("defit",JSON.stringify(d));renderCond();geoBuild();renderGeo();drawGeo();renderLtvSug();if(r.length&&!geoRaw)loadBuiltinGeo()}
 function demo(){const m=(pk,name,v,time,pl,stop)=>({pk,name,ctx:"",sub:false,stop:!!stop,pl:!!pl,time,reg:"",rad:"",sec:1,v});
  return[m(100,"TEST-A",90,"19:13","",1),m(100.8,"PN 12",60,"",1),m(102,"Bif. de Test",100,""),m(104.5,"Poste 4",120,"19:18"),m(106.2,"PN 15",80,"",1),m(108,"Signal 108",120,"19:22"),m(110.5,"Entrée Test-B",40,"19:25"),m(111,"TEST-B",40,"19:26","",1)]}
 function parseLtv(t){return t.split(/\r?\n/).map(l=>l.split(";").map(x=>x.trim().replace(",","."))).filter(c=>c.length>=3&&c.slice(0,3).every(x=>x!==""&&!isNaN(+x))).map(c=>({a:+c[0],b:+c[1],v:+c[2],sec:c[3]?+c[3]:0,note:c[4]||"",ann:c[5]!==undefined&&c[5]!==""&&!isNaN(+c[5])?+c[5]:null}))}
@@ -773,7 +773,7 @@ function renderList(){
  const n=new Set(rows.map(r=>r.sec)).size;
  $("#rep").innerHTML=rows.length?"<b>"+rows.length+" points lus, "+n+" tronçon(s).</b> Compare avec ton PDF avant de partir : la fiche officielle reste la référence.":"Aucune fiche chargée.";
 }
-const seg=i=>{const a=rows[i],b=rows[i+1];if(!b)return 1000;if(a.sec!==b.sec&&JG[i]!=null)return Math.max(30,Math.round(JG[i]));if(a.gap&&a.sec!==b.sec)return a.gap;const d=Math.abs(b.pk-a.pk);return a.sec===b.sec&&d<=80?Math.max(100,d*1000):1000};
+const seg=i=>{const a=rows[i],b=rows[i+1];if(!b)return 1000;if(a.sec!==b.sec&&JG[i]!=null)return Math.max(30,Math.round(JG[i]));if(a.gap&&a.sec!==b.sec)return a.gap;if(a.sec===b.sec&&SG[i]!=null)return SG[i];const d=Math.abs(b.pk-a.pk);return a.sec===b.sec&&d<=80?Math.max(100,d*1000):1000};
 function masked(why,spd,i,f){ANIM.ok=false;ANIM.d=null;if(typeof ecoTick==="function")ecoTick(0,0,Date.now(),false);LASTCUR=null;if(typeof sirRender==="function")sirRender(Date.now());
  $("#pk").textContent="—";$("#lim").textContent="—";$("#spd").textContent=spd==null?"—":Math.round(spd);
  $("#tSpd").classList.remove("over");$("#tLim").classList.remove("over","ltv");$("#gBar").style.width="0px";$("#gBar").className="";
@@ -823,6 +823,7 @@ function frame(now){
   else if(xb&&xb.i===i){pk=xb.to-Math.sign(xb.to-xb.from)*Math.min(seg(i)-m,Math.abs(xb.to-xb.from)*1000)/1000;pkSec=b.sec}
   /* recalé par le GPS dans le raccord : le PK de la ligne réellement suivie */
   if(mode==="gps"&&!DR.show&&trk.res&&trk.res.ok&&(trk.res.sec===r.sec||trk.res.sec===b.sec)){pk=trk.res.pk;pkSec=trk.res.sec}}
+ if(same&&SG[i]!=null&&mode==="gps"&&!DR.show&&trk.res&&trk.res.ok&&trk.res.sec===r.sec)pk=trk.res.pk;
  let T=null,simPt=null;
  if(mode==="sim"){const line=lineFor(pkSec);simPt=line?GEO.point(line,pk):null;
   if($("#simG").checked){

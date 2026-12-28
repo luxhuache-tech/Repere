@@ -726,10 +726,11 @@ try{const g=JSON.parse(store("geo")||"null");if(g&&g.lines)geo=g}catch(e){}
 const secRows=sec=>rows.map((r,i)=>[r,i]).filter(x=>x[0].sec===sec);
 const lineFor=sec=>{const k=geo.sec[sec];return k?geo.lines[k]:null};
 function pkToS(sec,pk){const R=secRows(sec);if(!R.length)return null;
- for(let j=0;j<R.length-1;j++){const a=R[j][0].pk,b=R[j+1][0].pk;if((pk-a)*(pk-b)<=0&&a!==b)return R[j][1]+(pk-a)/(b-a)}
+ for(let j=0;j<R.length-1;j++){const a=R[j][0].pk,b=R[j+1][0].pk;if((pk-a)*(pk-b)<=0&&a!==b){const g=SG[R[j][1]];return R[j][1]+(g!=null?Math.max(0,Math.min(.999,1-Math.abs(b-pk)*1000/g)):(pk-a)/(b-a))}}
  /* dans un raccord (bifurcation, rebroussement) : entre la dernière ligne d'un tronçon et la première du suivant */
  const xa=JX[sec+"a"],xb=JX[sec+"b"];
  if(xa&&(pk-xa.from)*(pk-xa.to)<=0)return xa.i+Math.min(.999,Math.abs(pk-xa.from)*1000/seg(xa.i));
+ if(xb&&(pk-xb.from)*(pk-xb.to)<=0&&Math.abs(xb.to-pk)*1000>seg(xb.i)+1){const[gi,gf]=dToIF(Dc[xb.i+1]-Math.abs(xb.to-pk)*1000);return gi+gf}
  if(xb&&(pk-xb.from)*(pk-xb.to)<=0)return xb.i+Math.max(0,Math.min(.999,1-Math.abs(xb.to-pk)*1000/seg(xb.i)));
  const gd=gpsD(sec,pk);if(gd!=null){const[gi,gf]=dToIF(gd);return gi+gf}
  const d0=Math.abs(pk-R[0][0].pk),d1=Math.abs(pk-R[R.length-1][0].pk);return d0<d1?R[0][1]:R[R.length-1][1]}
@@ -807,7 +808,24 @@ function splitByLines(M){
   for(let i=A.i1+1;i<=B.i0;i++){if(rows[i].sec!==sec)break;if(B.all.has(rows[i])||(down?rows[i].pk<mid:rows[i].pk>mid)){cut=i;break}}
   if(cut<0)continue;for(let i=cut;i<rows.length;i++)rows[i].sec+=1;return true}
  return false}
+/* Bobigny → Vaires : la fiche mélange deux repérages dans le raccordement de Gagny (4,4 puis 0 · 0,5 · 0 · 0,3 · 1,6).
+   Voie réellement suivie : 957000 jusqu'au PK 9,0, puis 991300 de 0 (Bif. Nord) à 1,6 (Bif. GC/Ligne 1). Vérifié sur le trajet du 28/12. */
+function fixGagny(){
+ /* Vaires → Bobigny : 1,3 · 0,2 · 0,5 · 0 : le 0,2 est dans l'autre repérage, il est entre 1,3 et 0,5 */
+ let ch=false;for(let i=1;i<rows.length-1;i++){const a=rows[i-1],r=rows[i],b=rows[i+1];
+  if(/Racc\. V\. GC$/.test(r.name)&&/Bif\. Est/.test(b.name)&&/Gagny/.test(b.ctx)&&a.sec===r.sec&&r.sec===b.sec&&a.pk>b.pk&&r.pk<b.pk){r.name+=" (PK fiche "+String(r.pk).replace(".",",")+")";r.pk=Math.round((a.pk+b.pk)*50)/100;ch=true}}
+ return fixGagny2()||ch}
+function fixGagny2(){for(let i=1;i<rows.length;i++){const a=rows[i];if(a.cl||a.pk!==0||!/Bif\. Nord/.test(a.name)||!/Gagny/.test(a.ctx)||rows[i-1].sec!==a.sec)continue;
+  let e=i;while(e+1<rows.length&&e<i+8&&/Gagny/.test(rows[e+1].ctx)&&rows[e+1].pk<3)e++;
+  if(!/Bif\. GC\/Ligne 1/.test(rows[e].name)||rows[e].pk<1||!rows[e+1]||rows[e+1].pk<14)continue;
+  const s0=rows[i-1].sec,old=rows[e+1].sec;let k=i;while(k+1<e&&rows[k+1].pk>rows[k].pk&&rows[k+1].sub&&/Bif/.test(rows[k+1].name))k++;
+  if(rows[i-1].pk>3&&rows[i-1].pk<9)for(const r of rows)if(r.sec===s0)r.cl="957000/1";
+  const p0=rows[k].pk,p1=rows[e].pk;
+  for(let j=i;j<=e;j++){const r=rows[j];r.sec=s0+1;r.cl="991300/1";
+   if(j>k&&j<e){if(/[a-z]/i.test(r.name))r.name+=" (PK fiche "+String(r.pk).replace(".",",")+")";r.pk=Math.round((p0+(p1-p0)*(j-k)/(e-k))*100)/100}}
+  for(let j=e+1;j<rows.length;j++)rows[j].sec+=s0+2-old;return true}return false}
 function geoBuild(){
+ if(rows.length&&fixGagny()){store("rows",JSON.stringify(rows));try{buildD();buildT();renderList()}catch(e){}}
  if(!rows.length){if(geoRaw)$("#geoMsg").textContent+=" · Importe d’abord la fiche.";return}
  /* sans fichiers importés dans cette session : on réutilise les lignes déjà en mémoire */
  const old=geo.lines;let gares=geoRaw?geoRaw.gares:[];
@@ -817,7 +835,7 @@ function geoBuild(){
  if(cut){store("rows",JSON.stringify(rows));try{buildD();buildT();renderList()}catch(e){}}
  if(!geoRaw)for(const s in M)M[s]=M[s].filter(c=>old[c.key]);
  geo={lines:geoRaw?{}:old,sec:{},rep:{}};
- for(const sec of [...new Set(rows.map(r=>r.sec))]){const cand=M[sec]||[];const pick=geoOv[sec]!==undefined?geoOv[sec]:(cand[0]?cand[0].key:"");
+ for(const sec of [...new Set(rows.map(r=>r.sec))]){const cand=M[sec]||[];const pick=geoOv[sec]!==undefined?geoOv[sec]:(rows.find(r=>r.sec===sec&&r.cl)||{}).cl||(cand[0]?cand[0].key:"");
   const rep={cand:cand.map(c=>({key:c.key,n:c.m.length})),key:pick,items:[]};geo.rep[sec]=rep;if(!pick)continue;
   const[cl,rg]=pick.split("/");
   if(!geo.lines[pick]&&geoRaw){const L=GEO.build(geoRaw.lignes,geoRaw.gares,cl,+rg);if(L.pieces.length)geo.lines[pick]=L}
@@ -887,7 +905,7 @@ function netCheck(lon,lat,acc){const thr=Math.max(80,2*acc);let best=1e12;
 let Dc=[0],JG=[],JX={},JGX={};
 /* raccord entre deux tronçons de la fiche (bifurcation, rebroussement) : longueur réelle d'après le tracé,
    et partie de ligne parcourue dans le raccord (pour le profil). null si le tracé ne permet pas de le savoir. */
-function joinOf(i){const a=rows[i],b=rows[i+1];if(!a||!b||a.sec===b.sec||typeof lineFor!=="function"||typeof GEO==="undefined")return null;
+function joinOf(i,k){const a=rows[i],b=rows[k||i+1];if(!a||!b||a.sec===b.sec||typeof lineFor!=="function"||typeof GEO==="undefined")return null;
  const ka=geo.sec&&geo.sec[a.sec],kb=geo.sec&&geo.sec[b.sec],La=ka&&lineFor(a.sec),Lb=kb&&lineFor(b.sec);if(!La||!Lb)return null;
  const pa=GEO.point(La,a.pk),pb=GEO.point(Lb,b.pk);
  /* PK de la fiche juste au-delà du bout du tracé (viaduc de Mantes : 57,8 pour un tracé qui finit à 57,65) :
@@ -898,13 +916,25 @@ function joinOf(i){const a=rows[i],b=rows[i+1];if(!a||!b||a.sec===b.sec||typeof 
  /* même ligne (rebroussement en gare) : la distance est l'écart de PK */
  if(ka===kb){const dk=Math.abs(b.pk-a.pk)*1000;return dk<=1500&&(g==null||g<=dk+300)?{len:dk,sec:b.sec,side:"b",from:a.pk,to:b.pk}:null}
  /* lignes différentes : on prolonge l'une des deux jusqu'au point où elle rejoint l'autre */
+ /* Gagny : le tracé 991300 commence à 319 m de la 957000 (PK 9,0) */
+ const gag=[ka,kb].sort().join()==="957000/1,991300/1";
  let best=null;
- const tryP=(p,L,pk0,sec,side)=>{if(!p)return;const c=GEO.locate(L,p[0],p[1])[0];if(!c||c.d>250)return;const t=Math.abs(c.pk-pk0)*1000+c.d;
-  const q=Math.round(c.pk*1000)/1000;if((t<=4000||(c.d<=100&&t<=15000))&&(!best||t<best.len))best={len:t,sec,side,from:side==="a"?pk0:q,to:side==="a"?q:pk0}};
+ const tryP=(p,L,pk0,sec,side)=>{if(!p)return;const c=GEO.locate(L,p[0],p[1])[0];if(!c||c.d>(gag?350:250))return;const t=Math.abs(c.pk-pk0)*1000+c.d;
+  const q=Math.round(c.pk*1000)/1000;if((t<=4000||((c.d<=100||gag)&&t<=15000))&&(!best||t<best.len))best={len:t,sec,side,from:side==="a"?pk0:q,to:side==="a"?q:pk0}};
  tryP(pb,La,a.pk,a.sec,"a");tryP(pa,Lb,b.pk,b.sec,"b");
  if(best)return best;return g!=null&&g<=300?{len:g}:null}
-function buildD(){JG=[];JX={};JGX={};for(let i=0;i<rows.length-1;i++){let j=null;try{j=joinOf(i)}catch(e){}JG.push(j?j.len:null);if(j&&j.sec!=null)JX[j.sec+j.side]={...j,i}}
- Dc=[0];for(let i=0;i<rows.length-1;i++)Dc.push(Dc[i]+seg(i));
+/* PK de la fiche qui reviennent de 100 à 300 m en arrière (56,1 puis 56,2 puis 55,3) : le train n'a pas reculé,
+   la distance suit le PK le plus avancé au lieu de compter l'aller et le retour */
+let SG=[];
+function segFix(){const S=[];for(let i=0;i<rows.length;){let e=i;while(e+1<rows.length&&rows[e+1].sec===rows[i].sec)e++;
+  const dir=secDir(rows[i].sec);let bad=false,any=false,far=rows[i].pk;
+  for(let j=i+1;j<=e;j++){const b=(far-rows[j].pk)*dir;if(b>.35||Math.abs(rows[j].pk-rows[j-1].pk)>80)bad=true;if(b>=0)any=true;if(b<0)far=rows[j].pk}
+  if(any&&!bad){far=rows[i].pk;for(let j=i+1;j<=e;j++){const g=(rows[j].pk-far)*dir*1000;S[j-1]=Math.max(1,g);if(g>0)far=rows[j].pk}}i=e+1}return S}
+function buildD(){SG=[];JG=[];JX={};JGX={};for(let i=0;i<rows.length-1;i++){let j=null;try{j=joinOf(i)}catch(e){}JG.push(j?j.len:null);if(j&&j.sec!=null)JX[j.sec+j.side]={...j,i}}
+ /* un seul point sans ligne reconnue entre deux lignes connues (Blesme, Aig. L1/L10) : longueur mesurée d'une ligne à l'autre */
+ for(let i=0;i<rows.length-2;i++){const a=rows[i],m=rows[i+1],b=rows[i+2];if(a.sec===m.sec||m.sec===b.sec||JG[i]!=null||JG[i+1]!=null||(geo.sec&&geo.sec[m.sec]))continue;
+  let j=null;try{j=joinOf(i,i+2)}catch(e){}if(!j||j.side!=="b"||j.len<900||j.len>6000)continue;const l=Math.min(700,j.len/2);JG[i]=l;JG[i+1]=j.len-l;JX[j.sec+"b"]={...j,i:i+1}}
+ SG=segFix();Dc=[0];for(let i=0;i<rows.length-1;i++)Dc.push(Dc[i]+seg(i));
  /* raccord de longueur fixée par la fiche (Flamboin ↔ ITE CEMEX) : la voie suivie est la 001000 entre la gare et la bifurcation */
  for(let i=0;i<rows.length-1;i++){const a=rows[i],b=rows[i+1];if(JG[i]!=null||!a.gap||a.sec===b.sec)continue;const L=a.gap/1000;
   if(a.x831){const db=secDir(b.sec);JX[b.sec+"b"]={i,len:a.gap,sec:b.sec,side:"b",from:Math.round((b.pk-db*L)*1000)/1000,to:b.pk}}
@@ -924,7 +954,7 @@ function gpsRange(sec){const r=profRange(sec);if(!r)return null;let[a,b]=r;for(c
 function profRange(sec){const R=secRange(sec);if(!R)return null;let a=R[0],b=R[1];for(const s of["a","b"]){const x=JX[sec+s];if(x){a=Math.min(a,x.from,x.to);b=Math.max(b,x.from,x.to)}}return[a,b]}
 /* PK -> distance le long de la fiche, dans un tronçon donné (null si hors du tronçon) */
 function pkToD(sec,pk){const R=secRows(sec);if(!R.length)return null;
- for(let j=0;j<R.length-1;j++){const a=R[j][0].pk,b=R[j+1][0].pk;if((pk-a)*(pk-b)<=0&&a!==b)return Dc[R[j][1]]+(pk-a)/(b-a)*(Dc[R[j+1][1]]-Dc[R[j][1]])}
+ for(let j=0;j<R.length-1;j++){const a=R[j][0].pk,b=R[j+1][0].pk;if((pk-a)*(pk-b)<=0&&a!==b)if(SG[R[j][1]]!=null)return Math.max(Dc[R[j][1]],Dc[R[j+1][1]]-Math.abs(b-pk)*1000);else return Dc[R[j][1]]+(pk-a)/(b-a)*(Dc[R[j+1][1]]-Dc[R[j][1]])}
  if(Math.abs(pk-R[0][0].pk)<1e-6)return Dc[R[0][1]];
  /* dans le raccord vers le tronçon suivant (fin) ou depuis le précédent (début) */
  const xa=JX[sec+"a"],xb=JX[sec+"b"];
@@ -1011,7 +1041,7 @@ function rowTimes(r){const m=[...String(r.time||"").matchAll(/(\d{1,2}):(\d{2})(
 const hTxt=t=>t?t.h+"h"+String(t.m).padStart(2,"0")+(t.p?"<small>+30</small>":""):"";
 function regMin(r){const v=parseFloat(String(r.reg||"").replace(",","."));return isFinite(v)?v:0}
 const fmtReg=m=>{const t=Math.round(m*60),mi=Math.floor(t/60),se=t%60;return se?mi+" min "+String(se).padStart(2,"0"):mi+" min"};
-let delayMin=null,quaiDep=null,NEXT=null;
+let delayMin=null,quaiDep=null,NEXT=null,QUAI=null;
 /* présentation du prochain arrêt selon la page : barre du bas (test.html), carte sur la vue (test2.html), ou classique */
 const NEXTUI=/test1\.html/.test(location.pathname)?"banner":/test2\.html/.test(location.pathname)?"card":"bar";
 /* proposition 1 : bandeau sous la barre du haut */
@@ -1030,6 +1060,9 @@ function showDelay(d,now){const E=$("#delay"),B=$("#dlBox");const sch=schedAt(d)
 /* case « prochain arrêt » : à quai, ou prochain arrêt avec heures et minutes rattrapables d'ici là */
 function renderNext(i,cur,spd,km){const B=$("#nsBox");if(!B)return;let j0=null,quai=false;
  if(spd!=null&&spd<2)for(let j=0;j<rows.length;j++)if(isStop(rows[j])&&Math.abs(Dc[j]-cur)<=400&&(j0==null||Math.abs(Dc[j]-cur)<Math.abs(Dc[j0]-cur))){j0=j;quai=true}
+ /* à quai, la vitesse GPS tremble (0, 3, 0, 9…) : on n'est reparti qu'après 60 m, ou 5 km/h tenus 6 s */
+ {const n=Date.now();if(quai)QUAI={j:j0,d:cur,t:0};else if(QUAI&&rows[QUAI.j]){if((spd||0)>=5)QUAI.t=QUAI.t||n;else QUAI.t=0;
+   if(mode==="sim"||Math.abs(cur-QUAI.d)>60||(QUAI.t&&n-QUAI.t>6000))QUAI=null;else{j0=QUAI.j;quai=true}}else QUAI=null}
  if(j0==null)for(let j=i+1;j<rows.length;j++)if(isStop(rows[j])&&Dc[j]>cur){j0=j;break}
  B.classList.toggle("quai",quai);B.classList.remove("dim");quaiDep=null;NEXT=null;
  {let ns="";for(let j=i+1;j<rows.length;j++){const c=rows[j];if(isStop(c)){ns="Arrêt <b>"+esc(stopName(c))+"</b> dans "+km(Dc[j]);break}}$("#ns").innerHTML=ns}
@@ -2212,7 +2245,7 @@ function flamExt(r){if(!r||!r.length)return r;
  if(isT){const sc=Math.max(...out.map(x=>x.sec||0))+1,L=out.length-1;out[L]={...out[L],gap:600};const P=pts().map(x=>({...x,sec:sc})),h=hh(r[t],false);if(h!=null)P[P.length-1].time=fmt(h+FLAM_MIN);out=out.concat(P)}
  return out}
 
-function setData(r,d){r=flamExt(r);rows=r;cSup=new Set();for(const k in cWatch)delete cWatch[k];store("cSup",null);defit=d;s=0;lastRow=-1;sim.run=false;sim.clock=null;playIcon();buildD();buildT();renderList();$("#defit").textContent=d.length?d.join("\n\n———\n\n"):"Aucun avis chargé.";store("rows",JSON.stringify(r));store("defit",JSON.stringify(d));renderCond();geoBuild();renderGeo();drawGeo();renderLtvSug();if(r.length&&!geoRaw)loadBuiltinGeo()}
+function setData(r,d){QUAI=null;r=flamExt(r);rows=r;cSup=new Set();for(const k in cWatch)delete cWatch[k];store("cSup",null);defit=d;s=0;lastRow=-1;sim.run=false;sim.clock=null;playIcon();buildD();buildT();renderList();$("#defit").textContent=d.length?d.join("\n\n———\n\n"):"Aucun avis chargé.";store("rows",JSON.stringify(r));store("defit",JSON.stringify(d));renderCond();geoBuild();renderGeo();drawGeo();renderLtvSug();if(r.length&&!geoRaw)loadBuiltinGeo()}
 function demo(){const m=(pk,name,v,time,pl,stop)=>({pk,name,ctx:"",sub:false,stop:!!stop,pl:!!pl,time,reg:"",rad:"",sec:1,v});
  return[m(100,"TEST-A",90,"19:13","",1),m(100.8,"PN 12",60,"",1),m(102,"Bif. de Test",100,""),m(104.5,"Poste 4",120,"19:18"),m(106.2,"PN 15",80,"",1),m(108,"Signal 108",120,"19:22"),m(110.5,"Entrée Test-B",40,"19:25"),m(111,"TEST-B",40,"19:26","",1)]}
 function parseLtv(t){return t.split(/\r?\n/).map(l=>l.split(";").map(x=>x.trim().replace(",","."))).filter(c=>c.length>=3&&c.slice(0,3).every(x=>x!==""&&!isNaN(+x))).map(c=>({a:+c[0],b:+c[1],v:+c[2],sec:c[3]?+c[3]:0,note:c[4]||"",ann:c[5]!==undefined&&c[5]!==""&&!isNaN(+c[5])?+c[5]:null}))}
@@ -2245,7 +2278,7 @@ function renderList(){
  const n=new Set(rows.map(r=>r.sec)).size;
  $("#rep").innerHTML=rows.length?"<b>"+rows.length+" points lus, "+n+" tronçon(s).</b> Compare avec ton PDF avant de partir : la fiche officielle reste la référence.":"Aucune fiche chargée.";
 }
-const seg=i=>{const a=rows[i],b=rows[i+1];if(!b)return 1000;if(a.sec!==b.sec&&JG[i]!=null)return Math.max(30,Math.round(JG[i]));if(a.gap&&a.sec!==b.sec)return a.gap;const d=Math.abs(b.pk-a.pk);return a.sec===b.sec&&d<=80?Math.max(100,d*1000):1000};
+const seg=i=>{const a=rows[i],b=rows[i+1];if(!b)return 1000;if(a.sec!==b.sec&&JG[i]!=null)return Math.max(30,Math.round(JG[i]));if(a.gap&&a.sec!==b.sec)return a.gap;if(a.sec===b.sec&&SG[i]!=null)return SG[i];const d=Math.abs(b.pk-a.pk);return a.sec===b.sec&&d<=80?Math.max(100,d*1000):1000};
 function masked(why,spd,i,f){ANIM.ok=false;ANIM.d=null;if(typeof ecoTick==="function")ecoTick(0,0,Date.now(),false);LASTCUR=null;if(typeof sirRender==="function")sirRender(Date.now());
  $("#pk").textContent="—";$("#lim").textContent="—";$("#spd").textContent=spd==null?"—":Math.round(spd);
  $("#tSpd").classList.remove("over");$("#tLim").classList.remove("over","ltv");$("#gBar").style.width="0px";$("#gBar").className="";
@@ -2295,6 +2328,7 @@ function frame(now){
   else if(xb&&xb.i===i){pk=xb.to-Math.sign(xb.to-xb.from)*Math.min(seg(i)-m,Math.abs(xb.to-xb.from)*1000)/1000;pkSec=b.sec}
   /* recalé par le GPS dans le raccord : le PK de la ligne réellement suivie */
   if(mode==="gps"&&!DR.show&&trk.res&&trk.res.ok&&(trk.res.sec===r.sec||trk.res.sec===b.sec)){pk=trk.res.pk;pkSec=trk.res.sec}}
+ if(same&&SG[i]!=null&&mode==="gps"&&!DR.show&&trk.res&&trk.res.ok&&trk.res.sec===r.sec)pk=trk.res.pk;
  let T=null,simPt=null;
  if(mode==="sim"){const line=lineFor(pkSec);simPt=line?GEO.point(line,pk):null;
   if($("#simG").checked){

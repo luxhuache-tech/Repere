@@ -4,10 +4,11 @@ try{const g=JSON.parse(store("geo")||"null");if(g&&g.lines)geo=g}catch(e){}
 const secRows=sec=>rows.map((r,i)=>[r,i]).filter(x=>x[0].sec===sec);
 const lineFor=sec=>{const k=geo.sec[sec];return k?geo.lines[k]:null};
 function pkToS(sec,pk){const R=secRows(sec);if(!R.length)return null;
- for(let j=0;j<R.length-1;j++){const a=R[j][0].pk,b=R[j+1][0].pk;if((pk-a)*(pk-b)<=0&&a!==b)return R[j][1]+(pk-a)/(b-a)}
+ for(let j=0;j<R.length-1;j++){const a=R[j][0].pk,b=R[j+1][0].pk;if((pk-a)*(pk-b)<=0&&a!==b){const g=SG[R[j][1]];return R[j][1]+(g!=null?Math.max(0,Math.min(.999,1-Math.abs(b-pk)*1000/g)):(pk-a)/(b-a))}}
  /* dans un raccord (bifurcation, rebroussement) : entre la dernière ligne d'un tronçon et la première du suivant */
  const xa=JX[sec+"a"],xb=JX[sec+"b"];
  if(xa&&(pk-xa.from)*(pk-xa.to)<=0)return xa.i+Math.min(.999,Math.abs(pk-xa.from)*1000/seg(xa.i));
+ if(xb&&(pk-xb.from)*(pk-xb.to)<=0&&Math.abs(xb.to-pk)*1000>seg(xb.i)+1){const[gi,gf]=dToIF(Dc[xb.i+1]-Math.abs(xb.to-pk)*1000);return gi+gf}
  if(xb&&(pk-xb.from)*(pk-xb.to)<=0)return xb.i+Math.max(0,Math.min(.999,1-Math.abs(xb.to-pk)*1000/seg(xb.i)));
  const gd=gpsD(sec,pk);if(gd!=null){const[gi,gf]=dToIF(gd);return gi+gf}
  const d0=Math.abs(pk-R[0][0].pk),d1=Math.abs(pk-R[R.length-1][0].pk);return d0<d1?R[0][1]:R[R.length-1][1]}
@@ -85,7 +86,24 @@ function splitByLines(M){
   for(let i=A.i1+1;i<=B.i0;i++){if(rows[i].sec!==sec)break;if(B.all.has(rows[i])||(down?rows[i].pk<mid:rows[i].pk>mid)){cut=i;break}}
   if(cut<0)continue;for(let i=cut;i<rows.length;i++)rows[i].sec+=1;return true}
  return false}
+/* Bobigny → Vaires : la fiche mélange deux repérages dans le raccordement de Gagny (4,4 puis 0 · 0,5 · 0 · 0,3 · 1,6).
+   Voie réellement suivie : 957000 jusqu'au PK 9,0, puis 991300 de 0 (Bif. Nord) à 1,6 (Bif. GC/Ligne 1). Vérifié sur le trajet du 28/12. */
+function fixGagny(){
+ /* Vaires → Bobigny : 1,3 · 0,2 · 0,5 · 0 : le 0,2 est dans l'autre repérage, il est entre 1,3 et 0,5 */
+ let ch=false;for(let i=1;i<rows.length-1;i++){const a=rows[i-1],r=rows[i],b=rows[i+1];
+  if(/Racc\. V\. GC$/.test(r.name)&&/Bif\. Est/.test(b.name)&&/Gagny/.test(b.ctx)&&a.sec===r.sec&&r.sec===b.sec&&a.pk>b.pk&&r.pk<b.pk){r.name+=" (PK fiche "+String(r.pk).replace(".",",")+")";r.pk=Math.round((a.pk+b.pk)*50)/100;ch=true}}
+ return fixGagny2()||ch}
+function fixGagny2(){for(let i=1;i<rows.length;i++){const a=rows[i];if(a.cl||a.pk!==0||!/Bif\. Nord/.test(a.name)||!/Gagny/.test(a.ctx)||rows[i-1].sec!==a.sec)continue;
+  let e=i;while(e+1<rows.length&&e<i+8&&/Gagny/.test(rows[e+1].ctx)&&rows[e+1].pk<3)e++;
+  if(!/Bif\. GC\/Ligne 1/.test(rows[e].name)||rows[e].pk<1||!rows[e+1]||rows[e+1].pk<14)continue;
+  const s0=rows[i-1].sec,old=rows[e+1].sec;let k=i;while(k+1<e&&rows[k+1].pk>rows[k].pk&&rows[k+1].sub&&/Bif/.test(rows[k+1].name))k++;
+  if(rows[i-1].pk>3&&rows[i-1].pk<9)for(const r of rows)if(r.sec===s0)r.cl="957000/1";
+  const p0=rows[k].pk,p1=rows[e].pk;
+  for(let j=i;j<=e;j++){const r=rows[j];r.sec=s0+1;r.cl="991300/1";
+   if(j>k&&j<e){if(/[a-z]/i.test(r.name))r.name+=" (PK fiche "+String(r.pk).replace(".",",")+")";r.pk=Math.round((p0+(p1-p0)*(j-k)/(e-k))*100)/100}}
+  for(let j=e+1;j<rows.length;j++)rows[j].sec+=s0+2-old;return true}return false}
 function geoBuild(){
+ if(rows.length&&fixGagny()){store("rows",JSON.stringify(rows));try{buildD();buildT();renderList()}catch(e){}}
  if(!rows.length){if(geoRaw)$("#geoMsg").textContent+=" · Importe d’abord la fiche.";return}
  /* sans fichiers importés dans cette session : on réutilise les lignes déjà en mémoire */
  const old=geo.lines;let gares=geoRaw?geoRaw.gares:[];
@@ -95,7 +113,7 @@ function geoBuild(){
  if(cut){store("rows",JSON.stringify(rows));try{buildD();buildT();renderList()}catch(e){}}
  if(!geoRaw)for(const s in M)M[s]=M[s].filter(c=>old[c.key]);
  geo={lines:geoRaw?{}:old,sec:{},rep:{}};
- for(const sec of [...new Set(rows.map(r=>r.sec))]){const cand=M[sec]||[];const pick=geoOv[sec]!==undefined?geoOv[sec]:(cand[0]?cand[0].key:"");
+ for(const sec of [...new Set(rows.map(r=>r.sec))]){const cand=M[sec]||[];const pick=geoOv[sec]!==undefined?geoOv[sec]:(rows.find(r=>r.sec===sec&&r.cl)||{}).cl||(cand[0]?cand[0].key:"");
   const rep={cand:cand.map(c=>({key:c.key,n:c.m.length})),key:pick,items:[]};geo.rep[sec]=rep;if(!pick)continue;
   const[cl,rg]=pick.split("/");
   if(!geo.lines[pick]&&geoRaw){const L=GEO.build(geoRaw.lignes,geoRaw.gares,cl,+rg);if(L.pieces.length)geo.lines[pick]=L}

@@ -2,7 +2,7 @@
 let Dc=[0],JG=[],JX={},JGX={};
 /* raccord entre deux tronçons de la fiche (bifurcation, rebroussement) : longueur réelle d'après le tracé,
    et partie de ligne parcourue dans le raccord (pour le profil). null si le tracé ne permet pas de le savoir. */
-function joinOf(i){const a=rows[i],b=rows[i+1];if(!a||!b||a.sec===b.sec||typeof lineFor!=="function"||typeof GEO==="undefined")return null;
+function joinOf(i,k){const a=rows[i],b=rows[k||i+1];if(!a||!b||a.sec===b.sec||typeof lineFor!=="function"||typeof GEO==="undefined")return null;
  const ka=geo.sec&&geo.sec[a.sec],kb=geo.sec&&geo.sec[b.sec],La=ka&&lineFor(a.sec),Lb=kb&&lineFor(b.sec);if(!La||!Lb)return null;
  const pa=GEO.point(La,a.pk),pb=GEO.point(Lb,b.pk);
  /* PK de la fiche juste au-delà du bout du tracé (viaduc de Mantes : 57,8 pour un tracé qui finit à 57,65) :
@@ -13,13 +13,25 @@ function joinOf(i){const a=rows[i],b=rows[i+1];if(!a||!b||a.sec===b.sec||typeof 
  /* même ligne (rebroussement en gare) : la distance est l'écart de PK */
  if(ka===kb){const dk=Math.abs(b.pk-a.pk)*1000;return dk<=1500&&(g==null||g<=dk+300)?{len:dk,sec:b.sec,side:"b",from:a.pk,to:b.pk}:null}
  /* lignes différentes : on prolonge l'une des deux jusqu'au point où elle rejoint l'autre */
+ /* Gagny : le tracé 991300 commence à 319 m de la 957000 (PK 9,0) */
+ const gag=[ka,kb].sort().join()==="957000/1,991300/1";
  let best=null;
- const tryP=(p,L,pk0,sec,side)=>{if(!p)return;const c=GEO.locate(L,p[0],p[1])[0];if(!c||c.d>250)return;const t=Math.abs(c.pk-pk0)*1000+c.d;
-  const q=Math.round(c.pk*1000)/1000;if((t<=4000||(c.d<=100&&t<=15000))&&(!best||t<best.len))best={len:t,sec,side,from:side==="a"?pk0:q,to:side==="a"?q:pk0}};
+ const tryP=(p,L,pk0,sec,side)=>{if(!p)return;const c=GEO.locate(L,p[0],p[1])[0];if(!c||c.d>(gag?350:250))return;const t=Math.abs(c.pk-pk0)*1000+c.d;
+  const q=Math.round(c.pk*1000)/1000;if((t<=4000||((c.d<=100||gag)&&t<=15000))&&(!best||t<best.len))best={len:t,sec,side,from:side==="a"?pk0:q,to:side==="a"?q:pk0}};
  tryP(pb,La,a.pk,a.sec,"a");tryP(pa,Lb,b.pk,b.sec,"b");
  if(best)return best;return g!=null&&g<=300?{len:g}:null}
-function buildD(){JG=[];JX={};JGX={};for(let i=0;i<rows.length-1;i++){let j=null;try{j=joinOf(i)}catch(e){}JG.push(j?j.len:null);if(j&&j.sec!=null)JX[j.sec+j.side]={...j,i}}
- Dc=[0];for(let i=0;i<rows.length-1;i++)Dc.push(Dc[i]+seg(i));
+/* PK de la fiche qui reviennent de 100 à 300 m en arrière (56,1 puis 56,2 puis 55,3) : le train n'a pas reculé,
+   la distance suit le PK le plus avancé au lieu de compter l'aller et le retour */
+let SG=[];
+function segFix(){const S=[];for(let i=0;i<rows.length;){let e=i;while(e+1<rows.length&&rows[e+1].sec===rows[i].sec)e++;
+  const dir=secDir(rows[i].sec);let bad=false,any=false,far=rows[i].pk;
+  for(let j=i+1;j<=e;j++){const b=(far-rows[j].pk)*dir;if(b>.35||Math.abs(rows[j].pk-rows[j-1].pk)>80)bad=true;if(b>=0)any=true;if(b<0)far=rows[j].pk}
+  if(any&&!bad){far=rows[i].pk;for(let j=i+1;j<=e;j++){const g=(rows[j].pk-far)*dir*1000;S[j-1]=Math.max(1,g);if(g>0)far=rows[j].pk}}i=e+1}return S}
+function buildD(){SG=[];JG=[];JX={};JGX={};for(let i=0;i<rows.length-1;i++){let j=null;try{j=joinOf(i)}catch(e){}JG.push(j?j.len:null);if(j&&j.sec!=null)JX[j.sec+j.side]={...j,i}}
+ /* un seul point sans ligne reconnue entre deux lignes connues (Blesme, Aig. L1/L10) : longueur mesurée d'une ligne à l'autre */
+ for(let i=0;i<rows.length-2;i++){const a=rows[i],m=rows[i+1],b=rows[i+2];if(a.sec===m.sec||m.sec===b.sec||JG[i]!=null||JG[i+1]!=null||(geo.sec&&geo.sec[m.sec]))continue;
+  let j=null;try{j=joinOf(i,i+2)}catch(e){}if(!j||j.side!=="b"||j.len<900||j.len>6000)continue;const l=Math.min(700,j.len/2);JG[i]=l;JG[i+1]=j.len-l;JX[j.sec+"b"]={...j,i:i+1}}
+ SG=segFix();Dc=[0];for(let i=0;i<rows.length-1;i++)Dc.push(Dc[i]+seg(i));
  /* raccord de longueur fixée par la fiche (Flamboin ↔ ITE CEMEX) : la voie suivie est la 001000 entre la gare et la bifurcation */
  for(let i=0;i<rows.length-1;i++){const a=rows[i],b=rows[i+1];if(JG[i]!=null||!a.gap||a.sec===b.sec)continue;const L=a.gap/1000;
   if(a.x831){const db=secDir(b.sec);JX[b.sec+"b"]={i,len:a.gap,sec:b.sec,side:"b",from:Math.round((b.pk-db*L)*1000)/1000,to:b.pk}}
@@ -39,7 +51,7 @@ function gpsRange(sec){const r=profRange(sec);if(!r)return null;let[a,b]=r;for(c
 function profRange(sec){const R=secRange(sec);if(!R)return null;let a=R[0],b=R[1];for(const s of["a","b"]){const x=JX[sec+s];if(x){a=Math.min(a,x.from,x.to);b=Math.max(b,x.from,x.to)}}return[a,b]}
 /* PK -> distance le long de la fiche, dans un tronçon donné (null si hors du tronçon) */
 function pkToD(sec,pk){const R=secRows(sec);if(!R.length)return null;
- for(let j=0;j<R.length-1;j++){const a=R[j][0].pk,b=R[j+1][0].pk;if((pk-a)*(pk-b)<=0&&a!==b)return Dc[R[j][1]]+(pk-a)/(b-a)*(Dc[R[j+1][1]]-Dc[R[j][1]])}
+ for(let j=0;j<R.length-1;j++){const a=R[j][0].pk,b=R[j+1][0].pk;if((pk-a)*(pk-b)<=0&&a!==b)if(SG[R[j][1]]!=null)return Math.max(Dc[R[j][1]],Dc[R[j+1][1]]-Math.abs(b-pk)*1000);else return Dc[R[j][1]]+(pk-a)/(b-a)*(Dc[R[j+1][1]]-Dc[R[j][1]])}
  if(Math.abs(pk-R[0][0].pk)<1e-6)return Dc[R[0][1]];
  /* dans le raccord vers le tronçon suivant (fin) ou depuis le précédent (début) */
  const xa=JX[sec+"a"],xb=JX[sec+"b"];
@@ -126,7 +138,7 @@ function rowTimes(r){const m=[...String(r.time||"").matchAll(/(\d{1,2}):(\d{2})(
 const hTxt=t=>t?t.h+"h"+String(t.m).padStart(2,"0")+(t.p?"<small>+30</small>":""):"";
 function regMin(r){const v=parseFloat(String(r.reg||"").replace(",","."));return isFinite(v)?v:0}
 const fmtReg=m=>{const t=Math.round(m*60),mi=Math.floor(t/60),se=t%60;return se?mi+" min "+String(se).padStart(2,"0"):mi+" min"};
-let delayMin=null,quaiDep=null,NEXT=null;
+let delayMin=null,quaiDep=null,NEXT=null,QUAI=null;
 /* présentation du prochain arrêt selon la page : barre du bas (test.html), carte sur la vue (test2.html), ou classique */
 const NEXTUI=/test1\.html/.test(location.pathname)?"banner":/test2\.html/.test(location.pathname)?"card":"bar";
 /* proposition 1 : bandeau sous la barre du haut */
@@ -145,6 +157,9 @@ function showDelay(d,now){const E=$("#delay"),B=$("#dlBox");const sch=schedAt(d)
 /* case « prochain arrêt » : à quai, ou prochain arrêt avec heures et minutes rattrapables d'ici là */
 function renderNext(i,cur,spd,km){const B=$("#nsBox");if(!B)return;let j0=null,quai=false;
  if(spd!=null&&spd<2)for(let j=0;j<rows.length;j++)if(isStop(rows[j])&&Math.abs(Dc[j]-cur)<=400&&(j0==null||Math.abs(Dc[j]-cur)<Math.abs(Dc[j0]-cur))){j0=j;quai=true}
+ /* à quai, la vitesse GPS tremble (0, 3, 0, 9…) : on n'est reparti qu'après 60 m, ou 5 km/h tenus 6 s */
+ {const n=Date.now();if(quai)QUAI={j:j0,d:cur,t:0};else if(QUAI&&rows[QUAI.j]){if((spd||0)>=5)QUAI.t=QUAI.t||n;else QUAI.t=0;
+   if(mode==="sim"||Math.abs(cur-QUAI.d)>60||(QUAI.t&&n-QUAI.t>6000))QUAI=null;else{j0=QUAI.j;quai=true}}else QUAI=null}
  if(j0==null)for(let j=i+1;j<rows.length;j++)if(isStop(rows[j])&&Dc[j]>cur){j0=j;break}
  B.classList.toggle("quai",quai);B.classList.remove("dim");quaiDep=null;NEXT=null;
  {let ns="";for(let j=i+1;j<rows.length;j++){const c=rows[j];if(isStop(c)){ns="Arrêt <b>"+esc(stopName(c))+"</b> dans "+km(Dc[j]);break}}$("#ns").innerHTML=ns}
