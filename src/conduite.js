@@ -74,6 +74,8 @@ function ecoTick(cur,spd,now,ok){const E=$("#ecoA");if(!E)return;
  if(q===1&&tv-vk<3){q=4;tv=Math.max(tv,Math.round(vk))}
  if(q===1&&stopD-cur<2000&&vk>25){q=4;tv=Math.round(vk)}
  const D=ECO.disp;if(D&&D.p!==q&&q!==3){if(!D.cand||D.cand!==q){D.cand=q;D.ct=now}if(now-D.ct<6000){q=D.p}else{D.p=q;D.cand=0}}else ECO.disp={p:q,cand:0};
+ /* jamais au-dessus de la limite en vigueur ici (queue du train et LTV comprises), même si elle remonte plus loin */
+ const Lc=effLim(cur,ltvZones(),trainLen()).v;if(Lc!=null)tv=Math.min(tv,Lc);
  ECO.now={p:q,v:tv,nx:q===p?nxt:""};E.innerHTML=""}
 /* dessin de la courbe conseillée dans la vue de conduite (même échelle que les limites) */
 function ecoDraw(q,X,Ys,d0,d1,cur){const P=ECO.plan;if(!P)return;const st=P.D[1]-P.D[0]||50,a=Math.max(0,Math.floor((Math.max(d0,cur)-P.d0)/st)),b=Math.min(P.D.length-1,Math.ceil((d1-P.d0)/st));

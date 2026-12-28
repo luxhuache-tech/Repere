@@ -761,7 +761,9 @@ function geoFix(lon,lat,acc,ts,vKmh){
  /* en marche, une solution qui ferait reculer le train dans la fiche passe après (rebroussement : on prend le tronçon suivant) */
  const back=c=>trk.hw!=null&&c.fd!=null&&c.fd<trk.hw-40&&(vKmh||0)>=3?300:0,score=c=>c.d+1000*outK(c)+back(c);
  const keep=c=>{if(c.fd!=null)trk.hw=Math.max(trk.hw??-1e12,c.fd)};
- if(trk.last){const ok=C.filter(c=>near(c,trk.last)).sort((a,b)=>score(a)-score(b))[0];
+ if(trk.last){let ok=C.filter(c=>near(c,trk.last)).sort((a,b)=>score(a)-score(b))[0];
+  /* tête-à-queue : le train recule nettement dans la fiche alors que le tronçon suivant repasse ici : on passe au suivant */
+  if(ok&&ok.fd!=null&&trk.hw!=null&&trk.hw-ok.fd>250&&(vKmh||0)>=8){const nx=C.filter(c=>c.sec===ok.sec+1&&c.fd!=null&&c.fd>trk.hw-40&&c.fd-trk.hw<trk.hw-ok.fd+3000&&outK(c)===0).sort((a,b)=>a.d-b.d)[0];if(nx)ok=nx}
   if(ok){trk.last={...ok,ts};trk.chain=null;trk.n=0;keep(ok);return{ok:true,...ok}}}
  /* (ré)acquisition : il faut 3 positions successives cohérentes et une seule solution possible */
  let distinct=C.filter((c,i)=>C.findIndex(o=>o.sec===c.sec&&Math.abs(o.pk-c.pk)<0.3)===i);
@@ -887,7 +889,12 @@ let Dc=[0],JG=[],JX={},JGX={};
    et partie de ligne parcourue dans le raccord (pour le profil). null si le tracé ne permet pas de le savoir. */
 function joinOf(i){const a=rows[i],b=rows[i+1];if(!a||!b||a.sec===b.sec||typeof lineFor!=="function"||typeof GEO==="undefined")return null;
  const ka=geo.sec&&geo.sec[a.sec],kb=geo.sec&&geo.sec[b.sec],La=ka&&lineFor(a.sec),Lb=kb&&lineFor(b.sec);if(!La||!Lb)return null;
- const pa=GEO.point(La,a.pk),pb=GEO.point(Lb,b.pk),g=pa&&pb?GEO.dist(pa,pb):null;
+ const pa=GEO.point(La,a.pk),pb=GEO.point(Lb,b.pk);
+ /* PK de la fiche juste au-delà du bout du tracé (viaduc de Mantes : 57,8 pour un tracé qui finit à 57,65) :
+    on part du bout du tracé, projeté sur la ligne d'avant */
+ if(pa&&!pb&&ka!==kb&&!a.gap){for(let e=.05;e<=1;e+=.05){const p=GEO.point(Lb,b.pk+secDir(b.sec)*e);if(!p)continue;const c=GEO.locate(La,p[0],p[1])[0];if(!c||c.d>250)return null;
+   const da=Math.sign(c.pk-a.pk),to=Math.round((c.pk-da*e)*1000)/1000,len=Math.abs(to-a.pk)*1000+c.d;return len>1000&&len<=15000&&c.d<=100?{len,sec:a.sec,side:"a",from:a.pk,to}:null}return null}
+ const g=pa&&pb?GEO.dist(pa,pb):null;
  /* même ligne (rebroussement en gare) : la distance est l'écart de PK */
  if(ka===kb){const dk=Math.abs(b.pk-a.pk)*1000;return dk<=1500&&(g==null||g<=dk+300)?{len:dk,sec:b.sec,side:"b",from:a.pk,to:b.pk}:null}
  /* lignes différentes : on prolonge l'une des deux jusqu'au point où elle rejoint l'autre */
@@ -2048,6 +2055,8 @@ function ecoTick(cur,spd,now,ok){const E=$("#ecoA");if(!E)return;
  if(q===1&&tv-vk<3){q=4;tv=Math.max(tv,Math.round(vk))}
  if(q===1&&stopD-cur<2000&&vk>25){q=4;tv=Math.round(vk)}
  const D=ECO.disp;if(D&&D.p!==q&&q!==3){if(!D.cand||D.cand!==q){D.cand=q;D.ct=now}if(now-D.ct<6000){q=D.p}else{D.p=q;D.cand=0}}else ECO.disp={p:q,cand:0};
+ /* jamais au-dessus de la limite en vigueur ici (queue du train et LTV comprises), même si elle remonte plus loin */
+ const Lc=effLim(cur,ltvZones(),trainLen()).v;if(Lc!=null)tv=Math.min(tv,Lc);
  ECO.now={p:q,v:tv,nx:q===p?nxt:""};E.innerHTML=""}
 /* dessin de la courbe conseillée dans la vue de conduite (même échelle que les limites) */
 function ecoDraw(q,X,Ys,d0,d1,cur){const P=ECO.plan;if(!P)return;const st=P.D[1]-P.D[0]||50,a=Math.max(0,Math.floor((Math.max(d0,cur)-P.d0)/st)),b=Math.min(P.D.length-1,Math.ceil((d1-P.d0)/st));

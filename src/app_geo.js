@@ -39,7 +39,9 @@ function geoFix(lon,lat,acc,ts,vKmh){
  /* en marche, une solution qui ferait reculer le train dans la fiche passe après (rebroussement : on prend le tronçon suivant) */
  const back=c=>trk.hw!=null&&c.fd!=null&&c.fd<trk.hw-40&&(vKmh||0)>=3?300:0,score=c=>c.d+1000*outK(c)+back(c);
  const keep=c=>{if(c.fd!=null)trk.hw=Math.max(trk.hw??-1e12,c.fd)};
- if(trk.last){const ok=C.filter(c=>near(c,trk.last)).sort((a,b)=>score(a)-score(b))[0];
+ if(trk.last){let ok=C.filter(c=>near(c,trk.last)).sort((a,b)=>score(a)-score(b))[0];
+  /* tête-à-queue : le train recule nettement dans la fiche alors que le tronçon suivant repasse ici : on passe au suivant */
+  if(ok&&ok.fd!=null&&trk.hw!=null&&trk.hw-ok.fd>250&&(vKmh||0)>=8){const nx=C.filter(c=>c.sec===ok.sec+1&&c.fd!=null&&c.fd>trk.hw-40&&c.fd-trk.hw<trk.hw-ok.fd+3000&&outK(c)===0).sort((a,b)=>a.d-b.d)[0];if(nx)ok=nx}
   if(ok){trk.last={...ok,ts};trk.chain=null;trk.n=0;keep(ok);return{ok:true,...ok}}}
  /* (ré)acquisition : il faut 3 positions successives cohérentes et une seule solution possible */
  let distinct=C.filter((c,i)=>C.findIndex(o=>o.sec===c.sec&&Math.abs(o.pk-c.pk)<0.3)===i);

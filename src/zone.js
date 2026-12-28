@@ -4,7 +4,12 @@ let Dc=[0],JG=[],JX={},JGX={};
    et partie de ligne parcourue dans le raccord (pour le profil). null si le tracé ne permet pas de le savoir. */
 function joinOf(i){const a=rows[i],b=rows[i+1];if(!a||!b||a.sec===b.sec||typeof lineFor!=="function"||typeof GEO==="undefined")return null;
  const ka=geo.sec&&geo.sec[a.sec],kb=geo.sec&&geo.sec[b.sec],La=ka&&lineFor(a.sec),Lb=kb&&lineFor(b.sec);if(!La||!Lb)return null;
- const pa=GEO.point(La,a.pk),pb=GEO.point(Lb,b.pk),g=pa&&pb?GEO.dist(pa,pb):null;
+ const pa=GEO.point(La,a.pk),pb=GEO.point(Lb,b.pk);
+ /* PK de la fiche juste au-delà du bout du tracé (viaduc de Mantes : 57,8 pour un tracé qui finit à 57,65) :
+    on part du bout du tracé, projeté sur la ligne d'avant */
+ if(pa&&!pb&&ka!==kb&&!a.gap){for(let e=.05;e<=1;e+=.05){const p=GEO.point(Lb,b.pk+secDir(b.sec)*e);if(!p)continue;const c=GEO.locate(La,p[0],p[1])[0];if(!c||c.d>250)return null;
+   const da=Math.sign(c.pk-a.pk),to=Math.round((c.pk-da*e)*1000)/1000,len=Math.abs(to-a.pk)*1000+c.d;return len>1000&&len<=15000&&c.d<=100?{len,sec:a.sec,side:"a",from:a.pk,to}:null}return null}
+ const g=pa&&pb?GEO.dist(pa,pb):null;
  /* même ligne (rebroussement en gare) : la distance est l'écart de PK */
  if(ka===kb){const dk=Math.abs(b.pk-a.pk)*1000;return dk<=1500&&(g==null||g<=dk+300)?{len:dk,sec:b.sec,side:"b",from:a.pk,to:b.pk}:null}
  /* lignes différentes : on prolonge l'une des deux jusqu'au point où elle rejoint l'autre */
